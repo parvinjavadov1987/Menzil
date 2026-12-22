@@ -946,13 +946,14 @@
               <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
                 <div>
                   <h3 class="font-bold text-slate-900">Kirayə Gəlirləri Paneli (${monthLabel})</h3>
-                  <p class="text-xs text-slate-500 mt-0.5">Kirayə gəlirləri kommunal xərclərdən tam ayrı hesablanır</p>
+                  <p class="text-xs text-slate-500 mt-0.5">Kirayə gəlirləri kommunal xərclərdən və geri alınacaq kommunallardan ayrı hesablanır</p>
                 </div>
               </div>
               <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 p-5">
                 ${rentalHouses.map(h => {
                   const tenant = getActiveTenant(h.id);
                   const rs = getRentalSummaryForMonth(h.id, y, m);
+                  const reimb = getHouseReimbursementSummary(h.id, y, m);
                   const pct = rs.expected > 0 ? Math.min(100, Math.round((rs.received / rs.expected) * 100)) : 0;
                   return `
                     <div onclick="navigate('house', '${h.id}', 'rental')" class="border border-slate-200 rounded-2xl p-4 hover:border-indigo-300 hover:bg-indigo-50/20 cursor-pointer transition">
@@ -961,7 +962,18 @@
                           <h4 class="font-bold text-slate-900">${escapeHtml(h.name)}</h4>
                           <p class="text-xs text-slate-500 mt-0.5">${tenant ? `<i class="fa-solid fa-user mr-1"></i>${escapeHtml(tenant.fullName)}` : 'Aktiv kirayəçi yoxdur'}</p>
                         </div>
-                        <span class="px-2.5 py-1 rounded-full text-xs font-semibold border ${rs.statusClass}">${rs.statusLabel}</span>
+                        <div class="flex items-center gap-1.5 flex-wrap justify-end">
+                          ${reimb.requiredCount > 0 ? (reimb.pendingAmount > 0.009 ? `
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700 border border-red-200">
+                              <i class="fa-solid fa-circle-exclamation mr-1"></i>Geri alınmayıb: ${formatMoneyShort(reimb.pendingAmount)}
+                            </span>
+                          ` : `
+                            <span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                              <i class="fa-solid fa-check mr-1"></i>Kommunal geri alındı
+                            </span>
+                          `) : ''}
+                          <span class="px-2.5 py-1 rounded-full text-xs font-semibold border ${rs.statusClass}">${rs.statusLabel}</span>
+                        </div>
                       </div>
                       <div class="grid grid-cols-3 gap-2 mt-4 text-center">
                         <div class="bg-slate-50 rounded-xl p-2">
@@ -1029,6 +1041,13 @@
                     <span class="px-2.5 py-1 rounded-lg ${unpaidCount > 0 ? 'bg-red-50 text-red-700' : 'bg-slate-100 text-slate-500'}">
                       <i class="fa-solid fa-clock mr-1"></i>${unpaidCount} gözləyir
                     </span>
+                    ${h.type === 'rental' ? (() => {
+                      const reimb = getHouseReimbursementSummary(h.id, y, m);
+                      if (reimb.requiredCount === 0) return '';
+                      return reimb.pendingAmount > 0.009
+                        ? `<span class="px-2.5 py-1 rounded-lg bg-red-100 text-red-700 border border-red-200"><i class="fa-solid fa-rotate-left mr-1"></i>${formatMoneyShort(reimb.pendingAmount)}</span>`
+                        : `<span class="px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 border border-emerald-200"><i class="fa-solid fa-check mr-1"></i>Geri alındı</span>`;
+                    })() : ''}
                     ${rs ? `
                       <span class="ml-auto px-2.5 py-1 rounded-lg border ${rs.statusClass}">
                         Kirayə: ${rs.statusLabel}
@@ -1110,57 +1129,126 @@
 
     function renderUtilitiesTab(house, y, m, monthLabel) {
       const utilities = getHouseUtilities(house.id);
+      const isRental = house.type === 'rental';
+      const reimbSummary = isRental ? getHouseReimbursementSummary(house.id, y, m) : null;
+
       if (utilities.length === 0) {
         return `<div class="bg-white rounded-2xl p-8 text-center border border-slate-200 text-slate-500 text-sm">Bu ev üçün kommunal xidmət əlavə edilməyib.</div>`;
       }
 
       return `
-        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-          ${utilities.map(u => {
-            const monthPayments = getUtilityPaymentsForMonth(u.id, y, m);
-            const monthTotal = monthPayments.reduce((s, p) => s + Number(p.amount || 0), 0);
-            const allPayments = db.utilityPayments.filter(p => p.utilityId === u.id).sort((a, b) => b.date.localeCompare(a.date));
-            const lastDate = allPayments.length > 0 ? formatDateAZ(allPayments[0].date) : 'Heç vaxt';
-            const paid = monthTotal > 0;
-
-            return `
-              <div class="bg-white rounded-2xl border ${!u.active ? 'border-slate-200 opacity-65' : paid ? 'border-emerald-200' : 'border-red-200'} shadow-xs p-4 flex flex-col justify-between gap-4">
+        <div class="space-y-4">
+          ${isRental ? `
+            <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs">
+              <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
                 <div>
-                  <div class="flex items-start justify-between gap-2">
-                    <div class="min-w-0">
-                      <h4 class="font-bold text-slate-900 truncate">${escapeHtml(u.name)}</h4>
-                      <p class="text-[11px] text-slate-500 mt-0.5">Son ödəniş: ${lastDate}</p>
-                    </div>
-                    ${!u.active ? `
-                      <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500 border border-slate-200">Deaktiv</span>
-                    ` : paid ? `
-                      <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">Ödənilib</span>
-                    ` : `
-                      <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 text-red-700 border border-red-200">Ödənilməyib</span>
-                    `}
-                  </div>
-
-                  <div class="mt-4 p-3 rounded-xl bg-slate-50 flex items-center justify-between">
-                    <span class="text-xs text-slate-500">${monthLabel} cəmi</span>
-                    <span class="text-base font-bold ${paid ? 'text-emerald-700' : 'text-slate-400'}">${formatMoney(monthTotal)}</span>
-                  </div>
-                  <p class="text-[11px] text-slate-400 mt-1.5">${monthPayments.length} ödəniş qeydiyyatı (${monthLabel})</p>
+                  <h4 class="font-bold text-slate-900 text-sm sm:text-base">Kirayəçidən Geri Alınacaq Kommunallar (${monthLabel})</h4>
+                  <p class="text-xs text-slate-500">Ev sahibinin ödədiyi və kirayəçidən geri alınmalı kommunal xərclər (kirayə gəlirinə qarışdırılmır)</p>
                 </div>
-
-                <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
-                  <button onclick="openUtilityPaymentModal('${house.id}', '${u.id}')" ${!u.active ? 'disabled' : ''} class="flex-1 px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5">
-                    <i class="fa-solid fa-plus"></i><span>Ödəniş</span>
-                  </button>
-                  <button onclick="openUtilityHistoryModal('${u.id}')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition" title="Tarixçə">
-                    <i class="fa-solid fa-clock-rotate-left"></i>
-                  </button>
-                  <button onclick="openUtilityModal('${house.id}', '${u.id}')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition" title="Redaktə">
-                    <i class="fa-solid fa-gear"></i>
-                  </button>
+                ${reimbSummary.pendingAmount > 0.009 ? `
+                  <span class="px-3 py-1 rounded-full text-xs font-bold bg-red-100 text-red-700 border border-red-200 self-start sm:self-center">
+                    <i class="fa-solid fa-circle-exclamation mr-1"></i>Geri alınmayıb / Gözləyir
+                  </span>
+                ` : reimbSummary.requiredCount > 0 ? `
+                  <span class="px-3 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800 border border-emerald-200 self-start sm:self-center">
+                    <i class="fa-solid fa-circle-check mr-1"></i>Alınıb / Təsdiqləndi
+                  </span>
+                ` : ''}
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-3.5">
+                <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+                  <p class="text-xs text-slate-500">Sahibin ödədiyi (geri alınacaq)</p>
+                  <p class="text-base font-bold text-slate-900 mt-0.5">${formatMoney(reimbSummary.totalRequired)}</p>
+                </div>
+                <div class="p-3 rounded-xl bg-red-50 border border-red-200">
+                  <p class="text-xs text-red-700 font-semibold">Geri alınmayıb (Qırmızı)</p>
+                  <p class="text-base font-bold text-red-700 mt-0.5">${formatMoney(reimbSummary.pendingAmount)}</p>
+                </div>
+                <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200">
+                  <p class="text-xs text-emerald-700 font-semibold">Alınıb / Təsdiqləndi (Yaşıl)</p>
+                  <p class="text-base font-bold text-emerald-700 mt-0.5">${formatMoney(reimbSummary.collectedAmount)}</p>
                 </div>
               </div>
-            `;
-          }).join('')}
+            </div>
+          ` : ''}
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            ${utilities.map(u => {
+              const monthPayments = getUtilityPaymentsForMonth(u.id, y, m);
+              const monthTotal = monthPayments.reduce((s, p) => s + Number(p.amount || 0), 0);
+              const allPayments = db.utilityPayments.filter(p => p.utilityId === u.id).sort((a, b) => b.date.localeCompare(a.date));
+              const lastDate = allPayments.length > 0 ? formatDateAZ(allPayments[0].date) : 'Heç vaxt';
+              const paid = monthTotal > 0;
+
+              // Reimbursement indicator for rental houses
+              const reimbItems = isRental ? monthPayments.filter(p => p.reimbursementRequired) : [];
+              const pendingReimbItems = reimbItems.filter(p => getPaymentReimbursementPending(p) > 0.009);
+              const pendingReimbTotal = reimbItems.reduce((s, p) => s + getPaymentReimbursementPending(p), 0);
+              const collectedReimbTotal = reimbItems.reduce((s, p) => s + getPaymentReimbursementCollected(p), 0);
+
+              return `
+                <div class="bg-white rounded-2xl border ${!u.active ? 'border-slate-200 opacity-65' : (isRental && pendingReimbItems.length > 0) ? 'border-red-300' : paid ? 'border-emerald-200' : 'border-red-200'} shadow-xs p-4 flex flex-col justify-between gap-4">
+                  <div>
+                    <div class="flex items-start justify-between gap-2">
+                      <div class="min-w-0">
+                        <h4 class="font-bold text-slate-900 truncate">${escapeHtml(u.name)}</h4>
+                        <p class="text-[11px] text-slate-500 mt-0.5">Son ödəniş: ${lastDate}</p>
+                      </div>
+                      <div class="flex flex-col items-end gap-1 shrink-0">
+                        ${!u.active ? `
+                          <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500 border border-slate-200">Deaktiv</span>
+                        ` : paid ? `
+                          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">Ödənilib</span>
+                        ` : `
+                          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 text-red-700 border border-red-200">Ödənilməyib</span>
+                        `}
+                        ${isRental && reimbItems.length > 0 ? (pendingReimbItems.length > 0 ? `
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-600 text-white">Geri alınmayıb (${formatMoneyShort(pendingReimbTotal)})</span>
+                        ` : `
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white">Alınıb / Təsdiqləndi</span>
+                        `) : ''}
+                      </div>
+                    </div>
+
+                    <div class="mt-4 p-3 rounded-xl bg-slate-50 flex items-center justify-between">
+                      <span class="text-xs text-slate-500">${monthLabel} cəmi</span>
+                      <span class="text-base font-bold ${paid ? 'text-emerald-700' : 'text-slate-400'}">${formatMoney(monthTotal)}</span>
+                    </div>
+                    ${isRental && reimbItems.length > 0 ? `
+                      <div class="mt-2 p-2.5 rounded-xl ${pendingReimbItems.length > 0 ? 'bg-red-50 border border-red-200' : 'bg-emerald-50 border border-emerald-200'} text-[11px] space-y-1">
+                        <div class="flex items-center justify-between">
+                          <span class="${pendingReimbItems.length > 0 ? 'text-red-800 font-semibold' : 'text-emerald-800 font-semibold'}">
+                            ${pendingReimbItems.length > 0 ? 'Kirayəçidən geri alınacaq:' : 'Kirayəçidən alındı:'}
+                          </span>
+                          <span class="font-bold ${pendingReimbItems.length > 0 ? 'text-red-700' : 'text-emerald-700'}">
+                            ${formatMoney(pendingReimbItems.length > 0 ? pendingReimbTotal : collectedReimbTotal)}
+                          </span>
+                        </div>
+                        ${pendingReimbItems.length > 0 ? `
+                          <button type="button" onclick="openCollectReimbursementModal('${pendingReimbItems[0].id}')" class="w-full mt-1 py-1.5 px-2.5 rounded-lg bg-red-600 hover:bg-red-700 text-white font-bold transition flex items-center justify-center gap-1">
+                            <i class="fa-solid fa-check-double"></i><span>Kirayəçidən alındı (Təsdiq et)</span>
+                          </button>
+                        ` : ''}
+                      </div>
+                    ` : ''}
+                    <p class="text-[11px] text-slate-400 mt-1.5">${monthPayments.length} ödəniş qeydiyyatı (${monthLabel})</p>
+                  </div>
+
+                  <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
+                    <button onclick="openUtilityPaymentModal('${house.id}', '${u.id}')" ${!u.active ? 'disabled' : ''} class="flex-1 px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5">
+                      <i class="fa-solid fa-plus"></i><span>Ödəniş</span>
+                    </button>
+                    <button onclick="openUtilityHistoryModal('${u.id}')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition" title="Tarixçə">
+                      <i class="fa-solid fa-clock-rotate-left"></i>
+                    </button>
+                    <button onclick="openUtilityModal('${house.id}', '${u.id}')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition" title="Redaktə">
+                      <i class="fa-solid fa-gear"></i>
+                    </button>
+                  </div>
+                </div>
+              `;
+            })}
+          </div>
         </div>
       `;
     }
@@ -1172,6 +1260,7 @@
       const tenant = getActiveTenant(house.id);
       const pastTenants = getPastTenants(house.id);
       const rs = getRentalSummaryForMonth(house.id, y, m);
+      const reimb = getHouseReimbursementSummary(house.id, y, m);
       const allRentalPayments = db.rentalPayments
         .filter(p => p.houseId === house.id)
         .sort((a, b) => b.date.localeCompare(a.date));
@@ -1185,7 +1274,7 @@
                 <h4 class="font-bold text-slate-900">Aylıq Kirayə Hesabı (${monthLabel})</h4>
                 <p class="text-xs text-slate-500 mt-0.5">Hissə-hissə ödənişlər avtomatik toplanır. Məbləğ dəyişikliyi əvvəlki aylara təsir etmir.</p>
               </div>
-              <div class="flex items-center gap-2">
+              <div class="flex items-center gap-2 flex-wrap">
                 <span class="px-3 py-1 rounded-full text-xs font-bold border ${rs.statusClass}">${rs.statusLabel}</span>
                 <button onclick="openChangeMonthlyRentModal('${house.id}')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
                   <i class="fa-solid fa-pen mr-1"></i>Aylıq məbləğ
@@ -1219,7 +1308,91 @@
               <button onclick="openTenantModal('${house.id}', true)" class="px-4 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-sm font-semibold transition flex items-center gap-2">
                 <i class="fa-solid fa-user-plus"></i><span>${tenant ? 'Yeni kirayəçi təyin et' : 'Kirayəçi əlavə et'}</span>
               </button>
+              <button onclick="openTenantModal('${house.id}', false, null, true)" class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition flex items-center gap-2">
+                <i class="fa-solid fa-clock-rotate-left"></i><span>Köhnə / arxiv kirayəçi əlavə et</span>
+              </button>
             </div>
+          </div>
+
+          <!-- Landlord Utility Reimbursement Box (Separate from Rental Income) -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+              <div>
+                <h4 class="font-bold text-slate-900">Kirayəçidən Geri Alınacaq Kommunallar (${monthLabel})</h4>
+                <p class="text-xs text-slate-500 mt-0.5">Sizin ödədiyiniz kommunallar qırmızı ("Geri alınmayıb") görünür; kirayəçidən alanda təsdiqləyib yaşıl ("Alınıb") edin.</p>
+              </div>
+              <button onclick="navigate('house', '${house.id}', 'utilities')" class="px-3 py-1.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition self-start sm:self-center">
+                <i class="fa-solid fa-bolt mr-1"></i>Kommunal bölməsinə keç
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
+                <p class="text-xs text-slate-500">Sahibin ödədiyi cəmi</p>
+                <p class="text-lg font-bold text-slate-900 mt-1">${formatMoney(reimb.totalRequired)}</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-red-50 border border-red-200">
+                <p class="text-xs text-red-700 font-semibold">Geri alınmayıb (Gözləyir)</p>
+                <p class="text-lg font-bold text-red-700 mt-1">${formatMoney(reimb.pendingAmount)}</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-200">
+                <p class="text-xs text-emerald-700 font-semibold">Alınıb (Təsdiqləndi)</p>
+                <p class="text-lg font-bold text-emerald-700 mt-1">${formatMoney(reimb.collectedAmount)}</p>
+              </div>
+            </div>
+
+            ${reimb.items.length === 0 ? `
+              <p class="text-xs text-slate-400">Bu ay üçün "Kirayəçidən geri alınacaq" kimi işarələnmiş kommunal ödəniş yoxdur.</p>
+            ` : `
+              <div class="divide-y divide-slate-100 border border-slate-100 rounded-xl overflow-hidden">
+                ${reimb.items.map(({ payment: p, utilityName, collected, pending, status }) => {
+                  const isCollected = status === 'collected';
+                  const isPartial = status === 'partial';
+                  return `
+                    <div class="p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${!isCollected ? 'bg-red-50/40' : 'bg-emerald-50/30'}">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <span class="font-bold text-sm text-slate-900">${escapeHtml(utilityName)}</span>
+                          <span class="text-xs text-slate-500">· ${formatDateAZ(p.date)}</span>
+                          ${isCollected ? `
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">
+                              <i class="fa-solid fa-check mr-1"></i>Alınıb / Təsdiqləndi
+                            </span>
+                          ` : isPartial ? `
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-200">
+                              <i class="fa-solid fa-hourglass-half mr-1"></i>Qismən alınıb (Qalıq: ${formatMoney(pending)})
+                            </span>
+                          ` : `
+                            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-red-100 text-red-700 border border-red-200">
+                              <i class="fa-solid fa-circle-exclamation mr-1"></i>Geri alınmayıb / Gözləyir
+                            </span>
+                          `}
+                        </div>
+                        <p class="text-xs text-slate-600 mt-1">
+                          Ödənilib: <strong>${formatMoney(p.amount)}</strong> · Alınıb: <strong class="text-emerald-700">${formatMoney(collected)}</strong> · Qalıq: <strong class="${pending > 0.009 ? 'text-red-700' : 'text-slate-600'}">${formatMoney(pending)}</strong>
+                        </p>
+                        ${p.reimbursementHistory && p.reimbursementHistory.length > 0 ? `
+                          <p class="text-[11px] text-emerald-700 mt-0.5">
+                            Təsdiq tarixçəsi: ${p.reimbursementHistory.map(h => `${formatDateAZ(h.date)} (${formatMoney(h.amount)})`).join(', ')}
+                          </p>
+                        ` : ''}
+                      </div>
+                      <div class="flex items-center gap-2 shrink-0">
+                        ${pending > 0.009 ? `
+                          <button onclick="openCollectReimbursementModal('${p.id}')" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition flex items-center gap-1.5">
+                            <i class="fa-solid fa-check-double"></i><span>Kirayəçidən alındı (Təsdiq et)</span>
+                          </button>
+                        ` : `
+                          <button onclick="openReimbursementHistoryModal('${p.id}')" class="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition">
+                            Tarixçə
+                          </button>
+                        `}
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            `}
           </div>
 
           <!-- Active Tenant Card -->
@@ -1242,21 +1415,36 @@
               ` : `<p class="text-sm text-slate-500">Hazırda aktiv kirayəçi təyin edilməyib.</p>`}
             </div>
 
-            <!-- Past Tenants Archive -->
+            <!-- Past Tenants Archive (Editable + Addable) -->
             <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
-              <h4 class="font-bold text-slate-900 mb-3">Əvvəlki Kirayəçilər Arxivi (${pastTenants.length})</h4>
+              <div class="flex items-center justify-between mb-3">
+                <h4 class="font-bold text-slate-900">Əvvəlki Kirayəçilər Arxivi (${pastTenants.length})</h4>
+                <button onclick="openTenantModal('${house.id}', false, null, true)" class="text-xs font-semibold text-indigo-600 hover:underline">
+                  <i class="fa-solid fa-plus mr-1"></i>Arxiv kirayəçi əlavə et
+                </button>
+              </div>
               ${pastTenants.length === 0 ? `<p class="text-sm text-slate-500">Arxivdə əvvəlki kirayəçi yoxdur.</p>` : `
                 <div class="space-y-2.5">
                   ${pastTenants.map(pt => {
                     const ptTotal = db.rentalPayments.filter(p => p.tenantId === pt.id).reduce((s, p) => s + Number(p.amount || 0), 0);
                     return `
                       <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70 text-xs">
-                        <div class="flex justify-between font-bold text-slate-800">
-                          <span>${escapeHtml(pt.fullName)}</span>
-                          <span class="text-emerald-700">${formatMoney(ptTotal)}</span>
+                        <div class="flex justify-between items-start gap-2 font-bold text-slate-800">
+                          <div>
+                            <span>${escapeHtml(pt.fullName)}</span>
+                            <span class="ml-1.5 px-1.5 py-0.5 rounded bg-slate-200 text-slate-600 text-[10px] font-semibold">Arxiv</span>
+                          </div>
+                          <div class="flex items-center gap-2">
+                            <span class="text-emerald-700">${formatMoney(ptTotal)}</span>
+                            <button onclick="openTenantModal('${house.id}', false, '${pt.id}')" class="px-2 py-1 rounded-lg bg-white hover:bg-indigo-50 text-indigo-600 border border-slate-200 font-semibold transition" title="Redaktə et">
+                              <i class="fa-solid fa-pen mr-1"></i>Redaktə
+                            </button>
+                          </div>
                         </div>
                         <p class="text-slate-500 mt-1">${formatDateAZ(pt.startDate)} – ${formatDateAZ(pt.endDate)} · ${escapeHtml(pt.phone || '-')}</p>
+                        ${pt.idCard ? `<p class="text-slate-400 mt-0.5">Vəsiqə: ${escapeHtml(pt.idCard)}</p>` : ''}
                         ${pt.contractInfo ? `<p class="text-slate-400 mt-0.5">${escapeHtml(pt.contractInfo)}</p>` : ''}
+                        ${pt.notes ? `<p class="text-slate-500 mt-1 italic">${escapeHtml(pt.notes)}</p>` : ''}
                       </div>
                     `;
                   }).join('')}
@@ -1311,58 +1499,58 @@
     }
 
     // =========================================================================
-    // 4. UNIFIED SEARCH VIEW
+    // BUSINESS LOGIC HELPERS
     // =========================================================================
-    function renderSearchView() {
-      const f = uiState.searchFilters;
+    function getHouse(id) {
+      return db.houses.find(h => h.id === id);
+    }
 
-      // Combine all payments (utility + rental)
-      const allRecords = [];
-      db.utilityPayments.forEach(p => {
-        const h = getHouse(p.houseId);
+    function getPaymentReimbursementCollected(payment) {
+      if (!payment || !payment.reimbursementRequired) return 0;
+      if (Array.isArray(payment.reimbursementHistory) && payment.reimbursementHistory.length > 0) {
+        return payment.reimbursementHistory.reduce((s, item) => s + Number(item.amount || 0), 0);
+      }
+      return payment.reimbursementCollected ? Number(payment.amount || 0) : 0;
+    }
+
+    function getPaymentReimbursementPending(payment) {
+      if (!payment || !payment.reimbursementRequired) return 0;
+      const total = Number(payment.amount || 0);
+      const collected = getPaymentReimbursementCollected(payment);
+      return Math.max(0, Number((total - collected).toFixed(2)));
+    }
+
+    function getHouseReimbursementSummary(houseId, year, monthIndex) {
+      const targetKey = monthKey(year, monthIndex);
+      const payments = db.utilityPayments.filter(
+        p => p.houseId === houseId && p.date.startsWith(targetKey) && p.reimbursementRequired
+      );
+      let totalRequired = 0;
+      let collectedAmount = 0;
+      let pendingAmount = 0;
+      const items = payments.map(p => {
         const u = db.utilities.find(x => x.id === p.utilityId);
-        allRecords.push({
-          kind: 'utility',
-          id: p.id,
-          date: p.date,
-          amount: Number(p.amount || 0),
-          houseId: p.houseId,
-          houseName: h ? h.name : 'Silinmiş ev',
-          label: u ? u.name : 'Xidmət',
-          person: '',
-          note: p.note || ''
-        });
+        const amt = Number(p.amount || 0);
+        const collected = getPaymentReimbursementCollected(p);
+        const pending = getPaymentReimbursementPending(p);
+        totalRequired += amt;
+        collectedAmount += collected;
+        pendingAmount += pending;
+        let status = 'pending';
+        if (pending <= 0.009) status = 'collected';
+        else if (collected > 0) status = 'partial';
+        return { payment: p, utilityName: u ? u.name : 'Xidmət', collected, pending, status };
       });
-      db.rentalPayments.forEach(p => {
-        const h = getHouse(p.houseId);
-        const t = db.tenants.find(x => x.id === p.tenantId);
-        allRecords.push({
-          kind: 'rental',
-          id: p.id,
-          date: p.date,
-          amount: Number(p.amount || 0),
-          houseId: p.houseId,
-          houseName: h ? h.name : 'Silinmiş ev',
-          label: 'Kirayə ödənişi',
-          person: t ? t.fullName : '',
-          note: p.note || ''
-        });
-      });
+      return {
+        requiredCount: payments.length,
+        totalRequired,
+        collectedAmount,
+        pendingAmount,
+        items
+      };
+    }
 
-      const q = f.query.trim().toLowerCase();
-      const filtered = allRecords.filter(r => {
-        if (f.type !== 'all' && r.kind !== f.type) return false;
-        const { year, month } = getYearMonthFromISO(r.date);
-        if (f.year !== 'all' && String(year) !== f.year) return false;
-        if (f.month !== 'all' && String(month) !== f.month) return false;
-        if (f.minAmount !== '' && r.amount < Number(f.minAmount)) return false;
-        if (f.maxAmount !== '' && r.amount > Number(f.maxAmount)) return false;
-        if (q) {
-          const hay = `${r.houseName} ${r.label} ${r.person} ${r.note} ${formatDateAZ(r.date)}`.toLowerCase();
-          if (!hay.includes(q)) return false;
-        }
-        return true;
-      }).sort((a, b) => b.date.localeCompare(a.date));
+    function getHouseTypeMeta(type) {
 
       const totalSum = filtered.reduce((s, r) => s + r.amount, 0);
 
@@ -1896,6 +2084,8 @@
 
     function openUtilityPaymentModal(houseId, utilityId, paymentId = null) {
       const u = db.utilities.find(x => x.id === utilityId);
+      const house = getHouse(houseId);
+      const isRental = house && house.type === 'rental';
       const p = paymentId ? db.utilityPayments.find(x => x.id === paymentId) : null;
       openModal(p ? 'Ödənişi redaktə et' : `${escapeHtml(u?.name || '')} — Ödəniş əlavə et`, `
         <form id="up-form" class="space-y-4">
@@ -1912,6 +2102,15 @@
               <input type="date" id="upf-date" required value="${p ? p.date : getTodayISO()}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
             </div>
           </div>
+          ${isRental ? `
+            <label class="flex items-start gap-2.5 p-3 rounded-xl bg-red-50/70 border border-red-200 cursor-pointer select-none">
+              <input type="checkbox" id="upf-reimb" ${p && p.reimbursementRequired ? 'checked' : ''} class="w-4 h-4 mt-0.5 rounded text-red-600 focus:ring-red-500" />
+              <div class="text-xs">
+                <span class="font-bold text-red-800 block">Kirayəçidən geri alınacaq</span>
+                <span class="text-red-700">İşarələnsə, siz ödədikdən sonra status <strong>Qırmızı (Geri alınmayıb)</strong> olacaq; kirayəçidən alanda təsdiqləyib <strong>Yaşıl</strong> edəcəksiniz.</span>
+              </div>
+            </label>
+          ` : ''}
           <div>
             <label class="block text-xs font-semibold text-slate-600 mb-1">Əlavə qeyd (istəyə bağlı)</label>
             <input type="text" id="upf-note" value="${p ? escapeHtml(p.note || '') : ''}" placeholder="Məs: Sayğac göstəricisi və s." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
@@ -1933,15 +2132,30 @@
         const amount = parseFloat(document.getElementById('upf-amount').value);
         const date = document.getElementById('upf-date').value;
         const note = document.getElementById('upf-note').value.trim();
+        const reimbEl = document.getElementById('upf-reimb');
+        const reimbursementRequired = isRental && reimbEl ? reimbEl.checked : false;
         const fileInput = document.getElementById('upf-file');
 
         const finalize = (receiptName, receiptData) => {
           if (p) {
             p.amount = amount; p.date = date; p.note = note;
+            p.reimbursementRequired = reimbursementRequired;
+            if (!reimbursementRequired) {
+              p.reimbursementCollected = false;
+              p.reimbursementHistory = [];
+            } else if (!Array.isArray(p.reimbursementHistory)) {
+              p.reimbursementHistory = [];
+            }
             if (receiptName) { p.receiptName = receiptName; p.receiptData = receiptData; }
             showToast('Ödəniş yeniləndi!');
           } else {
-            db.utilityPayments.push({ id: uid('up'), houseId, utilityId, amount, date, note, receiptName: receiptName || '', receiptData: receiptData || '' });
+            db.utilityPayments.push({
+              id: uid('up'), houseId, utilityId, amount, date, note,
+              reimbursementRequired,
+              reimbursementCollected: false,
+              reimbursementHistory: [],
+              receiptName: receiptName || '', receiptData: receiptData || ''
+            });
             showToast('Ödəniş uğurla qeydə alındı!');
           }
           saveDB();
@@ -1960,8 +2174,110 @@
       };
     }
 
+    function openCollectReimbursementModal(paymentId) {
+      const p = db.utilityPayments.find(x => x.id === paymentId);
+      if (!p) return;
+      const u = db.utilities.find(x => x.id === p.utilityId);
+      const pending = getPaymentReimbursementPending(p);
+      const collected = getPaymentReimbursementCollected(p);
+
+      openModal(`Kirayəçidən Geri Alınma Təsdiqi — ${escapeHtml(u?.name || '')}`, `
+        <form id="reimb-form" class="space-y-4">
+          <div class="p-3.5 rounded-xl bg-red-50 border border-red-200 text-xs text-red-800 space-y-1">
+            <p><strong>Ödəniş tarixi:</strong> ${formatDateAZ(p.date)} · <strong>Sizin ödədiyiniz:</strong> ${formatMoney(p.amount)}</p>
+            <p><strong>Artıq alınan:</strong> ${formatMoney(collected)} · <strong>Qalıq (geri alınacaq):</strong> <span class="font-bold text-red-700">${formatMoney(pending)}</span></p>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Alınan məbləğ (AZN) *</label>
+              <input type="number" step="0.01" min="0.01" max="${pending}" id="rf-amount" required value="${pending.toFixed(2)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Alınma tarixi *</label>
+              <input type="date" id="rf-date" required value="${getTodayISO()}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Qeyd (istəyə bağlı)</label>
+            <input type="text" id="rf-note" placeholder="Məs: Kartla köçürdü / nağd verdi" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Qəbz / sənəd (istəyə bağlı)</label>
+            <input type="file" id="rf-file" accept="image/*,application/pdf" class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-700" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Ləğv et</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold flex items-center gap-1.5">
+              <i class="fa-solid fa-check"></i><span>Təsdiqlə (Yaşıl et)</span>
+            </button>
+          </div>
+        </form>
+      `, 'sm:max-w-md');
+
+      document.getElementById('reimb-form').onsubmit = e => {
+        e.preventDefault();
+        const amount = parseFloat(document.getElementById('rf-amount').value);
+        const date = document.getElementById('rf-date').value;
+        const note = document.getElementById('rf-note').value.trim();
+        const fileInput = document.getElementById('rf-file');
+
+        if (!amount || amount <= 0) return;
+
+        const finalize = (receiptName, receiptData) => {
+          if (!Array.isArray(p.reimbursementHistory)) p.reimbursementHistory = [];
+          p.reimbursementHistory.push({
+            id: uid('rh'),
+            amount,
+            date,
+            note,
+            receiptName: receiptName || '',
+            receiptData: receiptData || ''
+          });
+          p.reimbursementCollected = getPaymentReimbursementPending(p) <= 0.009;
+          saveDB();
+          closeModal();
+          showToast(p.reimbursementCollected ? 'Kirayəçidən tam alındı və yaşıl təsdiqləndi!' : 'Qismən geri alınma qeydə alındı!');
+          render();
+        };
+
+        if (fileInput.files && fileInput.files[0]) {
+          const f = fileInput.files[0];
+          const reader = new FileReader();
+          reader.onload = () => finalize(f.name, reader.result);
+          reader.readAsDataURL(f);
+        } else {
+          finalize('', '');
+        }
+      };
+    }
+
+    function openReimbursementHistoryModal(paymentId) {
+      const p = db.utilityPayments.find(x => x.id === paymentId);
+      if (!p) return;
+      const u = db.utilities.find(x => x.id === p.utilityId);
+      const history = Array.isArray(p.reimbursementHistory) ? p.reimbursementHistory : [];
+      openModal(`Geri Alınma Tarixçəsi — ${escapeHtml(u?.name || '')}`, `
+        <div class="space-y-3">
+          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
+            Ödəniş: <strong>${formatMoney(p.amount)}</strong> (${formatDateAZ(p.date)}) · Alınan: <strong>${formatMoney(getPaymentReimbursementCollected(p))}</strong>
+          </div>
+          ${history.length === 0 ? `<p class="text-xs text-slate-400">Tarixçə qeydi yoxdur.</p>` : history.map(h => `
+            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex items-center justify-between">
+              <div>
+                <p class="font-bold text-slate-900">${formatDateAZ(h.date)} · <span class="text-emerald-700">${formatMoney(h.amount)}</span></p>
+                <p class="text-slate-500">${escapeHtml(h.note || 'Qeyd yoxdur')}</p>
+              </div>
+              ${h.receiptName ? `<button onclick="previewReceipt('${escapeHtml(h.receiptName)}', '${h.receiptData || ''}')" class="text-indigo-600 hover:underline"><i class="fa-solid fa-paperclip"></i></button>` : ''}
+            </div>
+          `).join('')}
+        </div>
+      `, 'sm:max-w-md');
+    }
+
     function openUtilityHistoryModal(utilityId) {
       const u = db.utilities.find(x => x.id === utilityId);
+      const house = u ? getHouse(u.houseId) : null;
+      const isRental = house && house.type === 'rental';
       const list = db.utilityPayments.filter(p => p.utilityId === utilityId).sort((a, b) => b.date.localeCompare(a.date));
       const total = list.reduce((s, p) => s + Number(p.amount || 0), 0);
       openModal(`${escapeHtml(u?.name || '')} — Ödəniş Tarixçəsi`, `
@@ -1972,19 +2288,36 @@
           </div>
           ${list.length === 0 ? `<p class="text-sm text-center text-slate-400 py-6">Bu xidmət üzrə hələ ödəniş qeydi yoxdur.</p>` : `
             <div class="divide-y divide-slate-100">
-              ${list.map(p => `
-                <div class="py-3 flex items-center justify-between gap-3">
-                  <div class="min-w-0">
-                    <p class="text-sm font-bold text-slate-900">${formatDateAZ(p.date)} <span class="text-emerald-700 ml-2">${formatMoney(p.amount)}</span></p>
-                    <p class="text-xs text-slate-500 truncate">${escapeHtml(p.note || 'Qeyd yoxdur')}</p>
-                    ${p.receiptName ? `<button onclick="previewReceipt('${escapeHtml(p.receiptName)}', '${p.receiptData || ''}')" class="text-[11px] text-indigo-600 hover:underline mt-0.5"><i class="fa-solid fa-paperclip mr-1"></i>${escapeHtml(p.receiptName)}</button>` : ''}
+              ${list.map(p => {
+                const pending = isRental && p.reimbursementRequired ? getPaymentReimbursementPending(p) : 0;
+                const collected = isRental && p.reimbursementRequired ? getPaymentReimbursementCollected(p) : 0;
+                return `
+                  <div class="py-3 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <div class="flex items-center gap-2 flex-wrap">
+                        <p class="text-sm font-bold text-slate-900">${formatDateAZ(p.date)} <span class="text-emerald-700 ml-1">${formatMoney(p.amount)}</span></p>
+                        ${isRental && p.reimbursementRequired ? (pending > 0.009 ? `
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-red-100 text-red-700 border border-red-200">Geri alınmayıb (${formatMoneyShort(pending)})</span>
+                        ` : `
+                          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-200">Alınıb / Təsdiqləndi</span>
+                        `) : ''}
+                      </div>
+                      <p class="text-xs text-slate-500 truncate">${escapeHtml(p.note || 'Qeyd yoxdur')}</p>
+                      ${isRental && p.reimbursementRequired ? `<p class="text-[11px] text-slate-500 mt-0.5">Alınan: ${formatMoney(collected)} · Qalıq: ${formatMoney(pending)}</p>` : ''}
+                      ${p.receiptName ? `<button onclick="previewReceipt('${escapeHtml(p.receiptName)}', '${p.receiptData || ''}')" class="text-[11px] text-indigo-600 hover:underline mt-0.5"><i class="fa-solid fa-paperclip mr-1"></i>${escapeHtml(p.receiptName)}</button>` : ''}
+                    </div>
+                    <div class="flex items-center gap-1 shrink-0">
+                      ${isRental && p.reimbursementRequired && pending > 0.009 ? `
+                        <button onclick="openCollectReimbursementModal('${p.id}')" class="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold transition" title="Kirayəçidən alındı">
+                          <i class="fa-solid fa-check"></i>
+                        </button>
+                      ` : ''}
+                      <button onclick="openUtilityPaymentModal('${p.houseId}', '${p.utilityId}', '${p.id}')" class="p-2 text-slate-500 hover:text-indigo-600"><i class="fa-solid fa-pen"></i></button>
+                      <button onclick="deleteUtilityPayment('${p.id}')" class="p-2 text-slate-500 hover:text-red-600"><i class="fa-solid fa-trash"></i></button>
+                    </div>
                   </div>
-                  <div class="flex items-center gap-1 shrink-0">
-                    <button onclick="openUtilityPaymentModal('${p.houseId}', '${p.utilityId}', '${p.id}')" class="p-2 text-slate-500 hover:text-indigo-600"><i class="fa-solid fa-pen"></i></button>
-                    <button onclick="deleteUtilityPayment('${p.id}')" class="p-2 text-slate-500 hover:text-red-600"><i class="fa-solid fa-trash"></i></button>
-                  </div>
-                </div>
-              `).join('')}
+                `;
+              }).join('')}
             </div>
           `}
         </div>
@@ -1992,21 +2325,13 @@
     }
 
     function deleteUtilityPayment(paymentId) {
-      confirmAction(
-        'Ödənişi sil',
-        'Bu kommunal ödəniş qeydi tarixçədən silinəcək. Davam edilsin?',
-        () => {
-          db.utilityPayments = db.utilityPayments.filter(x => x.id !== paymentId);
-          saveDB();
-          showToast('Ödəniş silindi.');
-          render();
-        }
-      );
-    }
-
-    function openTenantModal(houseId, isNewReplacement = false, tenantId = null) {
+    function openTenantModal(houseId, isNewReplacement = false, tenantId = null, isArchivedAdd = false) {
       const t = tenantId ? db.tenants.find(x => x.id === tenantId) : null;
-      openModal(t ? 'Kirayəçi məlumatlarını redaktə et' : 'Yeni kirayəçi təyin et', `
+      const modalTitle = t
+        ? (t.isActive ? 'Cari kirayəçi məlumatlarını redaktə et' : 'Arxiv / köhnə kirayəçini redaktə et')
+        : (isArchivedAdd ? 'Köhnə / arxiv kirayəçi əlavə et' : 'Yeni kirayəçi təyin et');
+
+      openModal(modalTitle, `
         <form id="tenant-form" class="space-y-3.5">
           ${isNewReplacement && getActiveTenant(houseId) ? `
             <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs">
@@ -2033,8 +2358,21 @@
               <input type="date" id="tf-start" required value="${t ? t.startDate : getTodayISO()}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
             </div>
             <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Bitmə tarixi (arxiv üçün)</label>
+              <input type="date" id="tf-end" value="${t ? (t.endDate || '') : ''}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Aylıq kirayə (AZN) *</label>
               <input type="number" step="0.01" min="0" id="tf-rent" required value="${t ? t.monthlyRent : ''}" placeholder="600" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Status</label>
+              <select id="tf-status" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                <option value="active" ${(t ? t.isActive : !isArchivedAdd) ? 'selected' : ''}>Aktiv kirayəçi</option>
+                <option value="archived" ${(t ? !t.isActive : isArchivedAdd) ? 'selected' : ''}>Arxiv / Köhnə kirayəçi</option>
+              </select>
             </div>
           </div>
           <div>
@@ -2053,26 +2391,39 @@
       `);
       document.getElementById('tenant-form').onsubmit = e => {
         e.preventDefault();
+        const statusVal = document.getElementById('tf-status').value;
+        const makeActive = statusVal === 'active';
         const data = {
           fullName: document.getElementById('tf-name').value.trim(),
           phone: document.getElementById('tf-phone').value.trim(),
           idCard: document.getElementById('tf-id').value.trim(),
           startDate: document.getElementById('tf-start').value,
+          endDate: document.getElementById('tf-end').value || (makeActive ? '' : getTodayISO()),
           monthlyRent: parseFloat(document.getElementById('tf-rent').value) || 0,
           contractInfo: document.getElementById('tf-contract').value.trim(),
-          notes: document.getElementById('tf-notes').value.trim()
+          notes: document.getElementById('tf-notes').value.trim(),
+          isActive: makeActive
         };
+
+        if (makeActive) {
+          db.tenants.forEach(other => {
+            if (other.houseId === houseId && (!t || other.id !== t.id) && other.isActive) {
+              other.isActive = false;
+              if (!other.endDate) other.endDate = getTodayISO();
+            }
+          });
+        }
+
         if (t) {
           Object.assign(t, data);
-          showToast('Kirayəçi məlumatları yeniləndi!');
+          showToast(makeActive ? 'Cari kirayəçi yeniləndi!' : 'Arxiv kirayəçi yeniləndi!');
         } else {
-          // Archive existing active tenant
-          const old = getActiveTenant(houseId);
-          if (old) { old.isActive = false; old.endDate = getTodayISO(); }
-          db.tenants.push({ id: uid('t'), houseId, ...data, endDate: '', isActive: true });
-          const curKey = `${houseId}_${monthKey(uiState.selectedYear, uiState.selectedMonth)}`;
-          db.rentalMonthlyTerms[curKey] = data.monthlyRent;
-          showToast('Yeni kirayəçi təyin edildi!');
+          db.tenants.push({ id: uid('t'), houseId, ...data });
+          if (makeActive) {
+            const curKey = `${houseId}_${monthKey(uiState.selectedYear, uiState.selectedMonth)}`;
+            db.rentalMonthlyTerms[curKey] = data.monthlyRent;
+          }
+          showToast(makeActive ? 'Yeni kirayəçi təyin edildi!' : 'Köhnə / arxiv kirayəçi əlavə edildi!');
         }
         saveDB();
         closeModal();
