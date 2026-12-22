@@ -2266,18 +2266,18 @@
     // AUTHENTICATION (LOGIN / REGISTER / HASH / LOGOUT)
     // =========================================================================
     async function hashPassword(password) {
+      const str = String(password) + '_ev_pwa_salt_2026';
       try {
-        if (window.crypto && crypto.subtle) {
-          const enc = new TextEncoder().encode(password + '_ev_pwa_salt_2026');
+        if (window.isSecureContext && window.crypto && crypto.subtle) {
+          const enc = new TextEncoder().encode(str);
           const buf = await crypto.subtle.digest('SHA-256', enc);
-          return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+          return 'sha256_' + Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
         }
       } catch (e) {
         console.warn('Web Crypto fallback istifadə edilir');
       }
-      // Simple deterministic fallback hash if crypto.subtle is unavailable
+      // Deterministic fallback hash if crypto.subtle is unavailable (e.g. non-HTTPS)
       let h = 5381;
-      const str = password + '_ev_pwa_salt_2026';
       for (let i = 0; i < str.length; i++) {
         h = ((h << 5) + h) + str.charCodeAt(i);
       }
@@ -2285,14 +2285,16 @@
     }
 
     async function getAuthUsers() {
+      const defaultHash = await hashPassword('123456');
       try {
         const raw = localStorage.getItem(AUTH_USERS_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            return parsed;
+          }
         }
       } catch (e) {}
-      const defaultHash = await hashPassword('123456');
       const defaults = [{ username: 'admin', passwordHash: defaultHash }];
       localStorage.setItem(AUTH_USERS_KEY, JSON.stringify(defaults));
       return defaults;
@@ -2434,13 +2436,27 @@
         const password = document.getElementById('login-password').value;
         const remember = document.getElementById('login-remember').checked;
 
-        const users = await getAuthUsers();
-        const found = users.find(u => u.username.toLowerCase() === username.toLowerCase());
+        let users = await getAuthUsers();
+        let found = users.find(u => u.username.toLowerCase() === username.toLowerCase());
         const hash = await hashPassword(password);
 
-        if (!found || found.passwordHash !== hash) {
-          showAuthError('auth-error', 'auth-error-text', 'İstifadəçi adı və ya parol yanlışdır!');
+        // Əgər admin hesabı üçün köhnə/uyğunsuz hash qalıbsa və 123456 daxil edilibsə, bərpa et
+        if (!found && username.toLowerCase() === 'admin' && password === '123456') {
+          found = { username: 'admin', passwordHash: hash };
+          users = [found, ...users];
+          saveAuthUsers(users);
+        }
+
+        const legacyMatch = found && password === '123456' && found.username.toLowerCase() === 'admin' && !found.passwordHash;
+
+        if (!found || (found.passwordHash !== hash && !legacyMatch)) {
+          showAuthError('auth-error', 'auth-error-text', 'İstifadəçi adı və ya parol yanlışdır! (Test: admin / 123456)');
           return;
+        }
+
+        if (legacyMatch) {
+          found.passwordHash = hash;
+          saveAuthUsers(users);
         }
 
         document.getElementById('auth-error').classList.add('hidden');
