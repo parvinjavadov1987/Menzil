@@ -1,0 +1,2430 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#1e1b4b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Ev İdarəetmə" />
+  <meta name="description" content="Bir neçə evin kommunal ödənişlərini, kirayə gəlirlərini və kirayəçi məlumatlarını vahid sistemdə idarə etmək üçün PWA veb-tətbiqi." />
+  <title>Ev İdarəetmə Sistemi (PWA)</title>
+
+  <!-- Inline Web App Manifest via Data URI -->
+  <link rel="manifest" href='data:application/manifest+json,{"name":"Ev%20%C4%B0dar%C9%99etm%C9%99%20Sistemi","short_name":"Ev%20%C4%B0dar%C9%99etm%C9%99","start_url":".","display":"standalone","background_color":"#f8fafc","theme_color":"#1e1b4b","lang":"az"}' />
+
+  <!-- Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS CDN -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
+          colors: {
+            brand: {
+              50: '#eef2ff',
+              100: '#e0e7ff',
+              500: '#6366f1',
+              600: '#4f46e5',
+              700: '#4338ca',
+              900: '#1e1b4b',
+              950: '#0f172a'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- FontAwesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Chart.js for Reports -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    /* Smooth transitions */
+    .fade-in { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(4px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+    /* Print CSS for clean PDF / Print reports */
+    @media print {
+      body { background: #fff !important; }
+      #sidebar, #mobile-nav, #top-header, .no-print, #toast-container { display: none !important; }
+      #main-content { margin-left: 0 !important; padding: 0 !important; max-width: 100% !important; }
+      .print-card { box-shadow: none !important; border: 1px solid #cbd5e1 !important; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col md:flex-row">
+
+  <!-- Full-Screen Login / Lock Screen Overlay -->
+  <div id="auth-screen" class="fixed inset-0 z-[100] bg-gradient-to-br from-brand-950 via-brand-900 to-indigo-900 flex items-center justify-center p-4 overflow-y-auto">
+    <div class="w-full max-w-md bg-white rounded-3xl shadow-2xl overflow-hidden fade-in">
+      <!-- Auth Header -->
+      <div class="bg-brand-900 px-6 py-7 text-center text-white relative">
+        <div class="w-16 h-16 rounded-2xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-indigo-300 text-2xl mx-auto mb-3 shadow-inner">
+          <i class="fa-solid fa-house-lock"></i>
+        </div>
+        <h1 class="text-xl font-bold tracking-tight">Ev İdarəetmə Sistemi</h1>
+        <p class="text-xs text-indigo-300 mt-1">Təhlükəsiz Giriş və Maliyyə Uçotu</p>
+      </div>
+
+      <!-- Auth Tabs -->
+      <div class="flex border-b border-slate-100 bg-slate-50 p-1.5 gap-1">
+        <button type="button" id="auth-tab-login" onclick="switchAuthTab('login')" class="flex-1 py-2 rounded-xl text-xs font-bold bg-white text-brand-900 shadow-xs transition">
+          Daxil ol
+        </button>
+        <button type="button" id="auth-tab-register" onclick="switchAuthTab('register')" class="flex-1 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 transition">
+          Yeni istifadəçi
+        </button>
+      </div>
+
+      <!-- Login Form -->
+      <form id="login-form" class="p-6 space-y-4">
+        <div id="auth-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium flex items-center gap-2">
+          <i class="fa-solid fa-circle-exclamation"></i>
+          <span id="auth-error-text"></span>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">İstifadəçi adı</label>
+          <div class="relative">
+            <i class="fa-solid fa-user absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+            <input type="text" id="login-username" required autocomplete="username" placeholder="admin" class="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Parol</label>
+          <div class="relative">
+            <i class="fa-solid fa-lock absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+            <input type="password" id="login-password" required autocomplete="current-password" placeholder="••••••" class="w-full pl-10 pr-10 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <button type="button" onclick="togglePasswordVisibility('login-password', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1">
+              <i class="fa-solid fa-eye text-sm"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-1">
+          <label class="flex items-center gap-2 cursor-pointer select-none">
+            <input type="checkbox" id="login-remember" checked class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500" />
+            <span class="text-xs font-medium text-slate-600">Məni yadda saxla</span>
+          </label>
+        </div>
+
+        <button type="submit" class="w-full py-3 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-bold shadow-md shadow-indigo-200 transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-right-to-bracket"></i>
+          <span>Sistemə daxil ol</span>
+        </button>
+
+        <!-- Default credentials hint -->
+        <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-100 text-center">
+          <p class="text-[11px] font-semibold text-indigo-800">Test / İlkin giriş məlumatları:</p>
+          <p class="text-xs text-indigo-700 mt-0.5">
+            İstifadəçi: <strong class="font-mono bg-white px-1.5 py-0.5 rounded border border-indigo-200">admin</strong>
+            &nbsp;·&nbsp;
+            Parol: <strong class="font-mono bg-white px-1.5 py-0.5 rounded border border-indigo-200">123456</strong>
+          </p>
+        </div>
+      </form>
+
+      <!-- Register Form -->
+      <form id="register-form" class="hidden p-6 space-y-4">
+        <div id="reg-error" class="hidden p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs font-medium flex items-center gap-2">
+          <i class="fa-solid fa-circle-exclamation"></i>
+          <span id="reg-error-text"></span>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Yeni istifadəçi adı</label>
+          <input type="text" id="reg-username" required minlength="3" placeholder="Məs: elvin" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Parol</label>
+          <div class="relative">
+            <input type="password" id="reg-password" required minlength="4" placeholder="Ən azı 4 simvol" class="w-full px-3.5 pr-10 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <button type="button" onclick="togglePasswordVisibility('reg-password', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1">
+              <i class="fa-solid fa-eye text-sm"></i>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-semibold text-slate-600 mb-1.5">Parolu təsdiqlə</label>
+          <input type="password" id="reg-password-confirm" required minlength="4" placeholder="Parolu təkrar yazın" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+        </div>
+
+        <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-md transition flex items-center justify-center gap-2">
+          <i class="fa-solid fa-user-plus"></i>
+          <span>Qeydiyyatdan keç və daxil ol</span>
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Desktop Sidebar -->
+  <aside id="sidebar" class="hidden md:flex md:flex-col md:w-64 md:fixed md:inset-y-0 bg-brand-900 text-white shadow-xl z-30">
+    <div class="p-6 flex items-center gap-3 border-b border-indigo-800/60">
+      <div class="w-10 h-10 rounded-xl bg-indigo-500/20 border border-indigo-400/30 flex items-center justify-center text-indigo-300">
+        <i class="fa-solid fa-house-chimney text-lg"></i>
+      </div>
+      <div>
+        <h1 class="font-bold text-base leading-tight">Ev İdarəetmə</h1>
+        <p class="text-[11px] text-indigo-300 font-medium">Maliyyə & Kirayə Uçotu</p>
+      </div>
+    </div>
+
+    <nav class="flex-1 p-4 space-y-1.5 overflow-y-auto">
+      <button onclick="navigate('dashboard')" data-nav="dashboard" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition text-indigo-100 hover:bg-indigo-800/60">
+        <i class="fa-solid fa-table-columns w-5 text-center"></i>
+        <span>Ana Səhifə</span>
+      </button>
+      <button onclick="navigate('search')" data-nav="search" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition text-indigo-100 hover:bg-indigo-800/60">
+        <i class="fa-solid fa-magnifying-glass w-5 text-center"></i>
+        <span>Axtarış</span>
+      </button>
+    <div class="p-4 border-t border-indigo-800/60 space-y-2.5">
+      <div id="desktop-sync-status" class="flex items-center gap-2 text-xs font-medium px-3 py-2 rounded-lg bg-indigo-950/60 text-emerald-300">
+        <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+        <span>Onlayn · Lokal yaddaş aktiv</span>
+      </div>
+      <div class="flex items-center justify-between px-3 py-2 rounded-lg bg-indigo-800/40">
+        <div class="flex items-center gap-2 min-w-0">
+          <i class="fa-solid fa-circle-user text-indigo-300 text-base"></i>
+          <span id="sidebar-username" class="text-xs font-semibold text-white truncate">admin</span>
+        </div>
+        <button onclick="logout()" title="Çıxış et" class="text-xs font-semibold text-red-300 hover:text-red-200 flex items-center gap-1 transition">
+          <i class="fa-solid fa-right-from-bracket"></i>
+          <span>Çıxış</span>
+        </button>
+      </div>
+      <p class="text-[11px] text-indigo-400 text-center">Valyuta: AZN · Tarix: GG.AA.İİİİ</p>
+    </div>
+  </aside>
+
+  <!-- Main Content Area -->
+  <div id="main-content" class="flex-1 md:ml-64 flex flex-col min-h-screen pb-20 md:pb-8">
+    
+    <!-- Top Header Bar -->
+    <header id="top-header" class="sticky top-0 z-20 bg-white/90 backdrop-blur border-b border-slate-200 px-4 md:px-8 py-3 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <button id="header-back-btn" onclick="navigate('dashboard')" class="hidden w-9 h-9 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 items-center justify-center transition">
+          <i class="fa-solid fa-arrow-left"></i>
+        </button>
+        <div class="min-w-0">
+          <h2 id="page-title" class="text-lg md:text-xl font-bold text-slate-900 truncate">İdarəetmə Paneli</h2>
+          <p id="page-subtitle" class="text-xs text-slate-500 hidden sm:block truncate">Bütün evlərin kommunal və kirayə vəziyyəti</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
+        <!-- Mobile Online/Offline Badge -->
+        <span id="mobile-sync-dot" title="Status" class="md:hidden w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+
+        <!-- Month / Year Picker -->
+        <div class="flex items-center bg-slate-100 rounded-xl p-1 border border-slate-200">
+          <button onclick="changeMonth(-1)" class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg hover:bg-white text-slate-600 flex items-center justify-center transition" title="Əvvəlki ay">
+            <i class="fa-solid fa-chevron-left text-xs"></i>
+          </button>
+          <select id="global-month-select" onchange="onMonthYearChange()" class="bg-transparent text-xs sm:text-sm font-semibold text-slate-800 px-1.5 py-1 focus:outline-none cursor-pointer"></select>
+          <select id="global-year-select" onchange="onMonthYearChange()" class="bg-transparent text-xs sm:text-sm font-semibold text-slate-800 px-1 py-1 focus:outline-none cursor-pointer"></select>
+          <button onclick="changeMonth(1)" class="w-7 h-7 sm:w-8 sm:h-8 rounded-lg hover:bg-white text-slate-600 flex items-center justify-center transition" title="Növbəti ay">
+            <i class="fa-solid fa-chevron-right text-xs"></i>
+          </button>
+        </div>
+
+        <!-- Primary Action Button -->
+        <button onclick="openHouseModal()" class="bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold px-3 sm:px-4 py-2 rounded-xl shadow-sm transition flex items-center gap-2">
+          <i class="fa-solid fa-plus"></i>
+          <span class="hidden sm:inline">Yeni ev</span>
+        </button>
+
+        <!-- Mobile Logout Button -->
+        <button onclick="logout()" title="Çıxış et" class="md:hidden w-9 h-9 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 flex items-center justify-center transition">
+          <i class="fa-solid fa-right-from-bracket text-sm"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Dynamic View Container -->
+    <main id="app-view" class="flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto fade-in"></main>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav id="mobile-nav" class="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-30 flex items-center justify-around py-1.5 px-2 shadow-[0_-4px_12px_rgba(0,0,0,0.04)]">
+    <button onclick="navigate('dashboard')" data-nav="dashboard" class="mobile-nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-brand-600">
+      <i class="fa-solid fa-house text-lg"></i>
+      <span class="text-[10px] font-semibold mt-0.5">Evlər</span>
+    </button>
+    <button onclick="navigate('search')" data-nav="search" class="mobile-nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-slate-500">
+      <i class="fa-solid fa-magnifying-glass text-lg"></i>
+      <span class="text-[10px] font-semibold mt-0.5">Axtarış</span>
+    </button>
+    <button onclick="navigate('reports')" data-nav="reports" class="mobile-nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-slate-500">
+      <i class="fa-solid fa-chart-pie text-lg"></i>
+      <span class="text-[10px] font-semibold mt-0.5">Hesabat</span>
+    </button>
+    <button onclick="navigate('settings')" data-nav="settings" class="mobile-nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-slate-500">
+      <i class="fa-solid fa-gear text-lg"></i>
+      <span class="text-[10px] font-semibold mt-0.5">Nüsxə</span>
+    </button>
+  </nav>
+
+  <!-- Modal Overlay Container -->
+  <div id="modal-root" class="hidden fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-slate-900/50 backdrop-blur-xs p-0 sm:p-4">
+    <div id="modal-dialog" class="bg-white w-full sm:max-w-lg rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden fade-in">
+      <div class="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50">
+        <h3 id="modal-title" class="text-base font-bold text-slate-900">Modal</h3>
+        <button onclick="closeModal()" class="w-8 h-8 rounded-lg hover:bg-slate-200 text-slate-500 flex items-center justify-center transition">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div id="modal-body" class="p-5 overflow-y-auto flex-1"></div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-4 right-4 z-[60] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <script>
+    // =========================================================================
+    // CONSTANTS & HELPERS
+    // =========================================================================
+    const STORAGE_KEY = 'ev_idareetme_pwa_v1';
+    const AUTH_USERS_KEY = 'ev_idareetme_auth_users_v1';
+    const AUTH_SESSION_KEY = 'ev_idareetme_auth_session_v1';
+    const MONTHS_AZ = [
+      'Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'İyun',
+      'İyul', 'Avqust', 'Sentyabr', 'Oktyabr', 'Noyabr', 'Dekabr'
+    ];
+    const HOUSE_TYPES = [
+      { value: 'personal', label: 'Şəxsi ev', icon: 'fa-house-user', badge: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+      { value: 'family', label: 'Ailə evi', icon: 'fa-people-roof', badge: 'bg-amber-50 text-amber-700 border-amber-200' },
+      { value: 'rental', label: 'Kirayə verilən ev', icon: 'fa-key', badge: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+      { value: 'other', label: 'Digər', icon: 'fa-building', badge: 'bg-slate-100 text-slate-700 border-slate-200' }
+    ];
+    const DEFAULT_UTILITIES = ['İşıq', 'Qaz', 'Su', 'İnternet', 'Komendant'];
+
+    // Current date default (Asia/Baku)
+    function getTodayISO() {
+      const now = new Date();
+      const tzDate = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Baku' }));
+      const y = tzDate.getFullYear();
+      const m = String(tzDate.getMonth() + 1).padStart(2, '0');
+      const d = String(tzDate.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    // Format YYYY-MM-DD -> GG.AA.İİİİ
+    function formatDateAZ(isoDate) {
+      if (!isoDate) return '-';
+      const parts = isoDate.split('-');
+      if (parts.length !== 3) return isoDate;
+      return `${parts[2]}.${parts[1]}.${parts[0]}`;
+    }
+
+    // Format AZN money
+    function formatMoney(num) {
+      const n = Number(num) || 0;
+      return n.toLocaleString('az-AZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' AZN';
+    }
+
+    function formatMoneyShort(num) {
+      const n = Number(num) || 0;
+      return (Number.isInteger(n) ? n.toString() : n.toFixed(2)) + ' ₼';
+    }
+
+    function getYearMonthFromISO(isoDate) {
+      if (!isoDate) return { year: 2026, month: 11 };
+      const [y, m] = isoDate.split('-').map(Number);
+      return { year: y, month: m - 1 }; // month 0-11
+    }
+
+    function monthKey(year, monthIndex) {
+      return `${year}-${String(monthIndex + 1).padStart(2, '0')}`;
+    }
+
+    function uid(prefix = 'id') {
+      return `${prefix}_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+    }
+
+    function escapeHtml(str) {
+      if (str === null || str === undefined) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // =========================================================================
+    // STATE & LOCAL STORAGE
+    // =========================================================================
+    const todayParts = getYearMonthFromISO(getTodayISO());
+    let uiState = {
+      view: 'dashboard', // 'dashboard' | 'house' | 'search' | 'reports' | 'settings'
+      selectedHouseId: null,
+      houseTab: 'utilities', // 'utilities' | 'rental'
+      selectedYear: todayParts.year,
+      selectedMonth: todayParts.month, // 0-11
+      searchFilters: {
+        query: '',
+        type: 'all', // 'all' | 'utility' | 'rental'
+        year: 'all',
+        month: 'all',
+        minAmount: '',
+        maxAmount: ''
+      },
+      reportYear: todayParts.year
+    };
+
+    let charts = { utilityMonthly: null, utilityByHouse: null, rentalMonthly: null };
+
+    function createSeedData() {
+      const y = todayParts.year;
+      const m = String(todayParts.month + 1).padStart(2, '0');
+      const prevMDate = new Date(y, todayParts.month - 1, 15);
+      const py = prevMDate.getFullYear();
+      const pm = String(prevMDate.getMonth() + 1).padStart(2, '0');
+
+      const h1 = 'h_menim_evim';
+      const h2 = 'h_atamgil';
+      const h3 = 'h_kiraye';
+      const h4 = 'h_diger';
+
+      const houses = [
+        { id: h1, name: 'Mənim evim', type: 'personal', address: 'Xırdalan, AAAF Park', note: 'Əsas yaşayış evi' },
+        { id: h2, name: 'Atamgilin evi', type: 'family', address: 'Bakı, Yasamal r.', note: 'Ailə evi' },
+        { id: h3, name: 'Kirayə verilən ev', type: 'rental', address: 'Bakı, Nərimanov r.', note: '2 otaqlı mənzil' },
+        { id: h4, name: 'Bağ evi', type: 'other', address: 'Mərdəkan qəsəbəsi', note: 'Yalnız mövsümi istifadə' }
+      ];
+
+      const utilities = [
+        // Mənim evim
+        { id: 'u1', houseId: h1, name: 'İşıq', active: true },
+        { id: 'u2', houseId: h1, name: 'Qaz', active: true },
+        { id: 'u3', houseId: h1, name: 'Su', active: true },
+        { id: 'u4', houseId: h1, name: 'İnternet', active: true },
+        { id: 'u5', houseId: h1, name: 'Komendant', active: true },
+        // Atamgilin evi
+        { id: 'u6', houseId: h2, name: 'İşıq', active: true },
+        { id: 'u7', houseId: h2, name: 'Qaz', active: true },
+        { id: 'u8', houseId: h2, name: 'Su', active: true },
+        { id: 'u9', houseId: h2, name: 'İnternet', active: true },
+        { id: 'u10', houseId: h2, name: 'Komendant', active: true },
+        // Kirayə verilən ev
+        { id: 'u11', houseId: h3, name: 'İşıq', active: true },
+        { id: 'u12', houseId: h3, name: 'Qaz', active: true },
+        { id: 'u13', houseId: h3, name: 'Su', active: true },
+        { id: 'u14', houseId: h3, name: 'İnternet', active: false },
+        { id: 'u15', houseId: h3, name: 'Komendant', active: true },
+        // Bağ evi
+        { id: 'u16', houseId: h4, name: 'İşıq', active: true },
+        { id: 'u17', houseId: h4, name: 'Qaz', active: true },
+        { id: 'u18', houseId: h4, name: 'Su', active: true },
+        { id: 'u19', houseId: h4, name: 'İnternet', active: false },
+        { id: 'u20', houseId: h4, name: 'Komendant', active: false }
+      ];
+
+      const utilityPayments = [
+        // Current month - Mənim evim (all paid!)
+        { id: 'up1', houseId: h1, utilityId: 'u1', amount: 42.50, date: `${y}-${m}-05`, note: 'Aylıq işıq ödənişi', receiptName: '', receiptData: '' },
+        { id: 'up2', houseId: h1, utilityId: 'u2', amount: 28.00, date: `${y}-${m}-07`, note: 'Qaz sayğacı', receiptName: '', receiptData: '' },
+        { id: 'up3', houseId: h1, utilityId: 'u3', amount: 14.20, date: `${y}-${m}-08`, note: 'Azərsu', receiptName: '', receiptData: '' },
+        { id: 'up4', houseId: h1, utilityId: 'u4', amount: 25.00, date: `${y}-${m}-10`, note: 'Fiber internet 100 Mbps', receiptName: '', receiptData: '' },
+        { id: 'up5', houseId: h1, utilityId: 'u5', amount: 30.00, date: `${y}-${m}-12`, note: 'Bina xidməti', receiptName: '', receiptData: '' },
+        // Previous month - Mənim evim
+        { id: 'up6', houseId: h1, utilityId: 'u1', amount: 38.00, date: `${py}-${pm}-06`, note: 'Noyabr/keçən ay', receiptName: '', receiptData: '' },
+        { id: 'up7', houseId: h1, utilityId: 'u2', amount: 19.50, date: `${py}-${pm}-09`, note: '', receiptName: '', receiptData: '' },
+        { id: 'up8', houseId: h1, utilityId: 'u4', amount: 25.00, date: `${py}-${pm}-10`, note: 'Fiber internet', receiptName: '', receiptData: '' },
+
+        // Current month - Atamgilin evi (partially paid)
+        { id: 'up9', houseId: h2, utilityId: 'u6', amount: 31.40, date: `${y}-${m}-04`, note: '', receiptName: '', receiptData: '' },
+        { id: 'up10', houseId: h2, utilityId: 'u8', amount: 12.00, date: `${y}-${m}-11`, note: '', receiptName: '', receiptData: '' },
+        { id: 'up11', houseId: h2, utilityId: 'u10', amount: 20.00, date: `${y}-${m}-12`, note: 'Komendant haqqı', receiptName: '', receiptData: '' },
+
+        // Current month - Kirayə ev
+        { id: 'up12', houseId: h3, utilityId: 'u15', amount: 35.00, date: `${y}-${m}-02`, note: 'Ev sahibi tərəfindən ödənilib', receiptName: '', receiptData: '' },
+
+        // Current month - Bağ evi
+        { id: 'up13', houseId: h4, utilityId: 'u17', amount: 15.00, date: `${y}-${m}-03`, note: 'Qış istilik üçün minimal', receiptName: '', receiptData: '' }
+      ];
+
+      const tenants = [
+        {
+          id: 't_old_1',
+          houseId: h3,
+          fullName: 'Rəşad Quliyev',
+          phone: '050 412 33 44',
+          idCard: 'AZE 12345678',
+          startDate: `${y}-01-01`,
+          endDate: `${y}-06-30`,
+          contractInfo: 'Müqavilə #01/2026',
+          monthlyRent: 550,
+          notes: 'Müqavilə bitdiyi üçün təhvil verdi.',
+          isActive: false
+        },
+        {
+          id: 't_active_1',
+          houseId: h3,
+          fullName: 'Nigar Məmmədova',
+          phone: '055 789 10 20',
+          idCard: 'AZE 87654321',
+          startDate: `${y}-07-01`,
+          endDate: '',
+          contractInfo: 'Müqavilə #04/2026 (1 illik)',
+          monthlyRent: 600,
+          notes: 'Ödənişləri adətən hissə-hissə edir.',
+          isActive: true
+        }
+      ];
+
+      // Monthly rent overrides (history preservation when monthly rent changes)
+      const rentalMonthlyTerms = {
+        [`${h3}_${monthKey(py, prevMDate.getMonth())}`]: 600,
+        [`${h3}_${monthKey(y, todayParts.month)}`]: 600
+      };
+
+      const rentalPayments = [
+        // Previous month full
+        { id: 'rp1', houseId: h3, tenantId: 't_active_1', amount: 600, date: `${py}-${pm}-05`, note: 'Tam ödənildi', receiptName: '', receiptData: '' },
+        // Current month partial (400 AZN out of 600 AZN)
+        { id: 'rp2', houseId: h3, tenantId: 't_active_1', amount: 200, date: `${y}-${m}-01`, note: '1-ci hissə (nağd)', receiptName: '', receiptData: '' },
+        { id: 'rp3', houseId: h3, tenantId: 't_active_1', amount: 200, date: `${y}-${m}-15`, note: '2-ci hissə (kartla)', receiptName: '', receiptData: '' },
+        // Old tenant historical payment
+        { id: 'rp4', houseId: h3, tenantId: 't_old_1', amount: 550, date: `${y}-05-05`, note: 'May ayı kirayəsi', receiptName: '', receiptData: '' }
+      ];
+
+      return { houses, utilities, utilityPayments, tenants, rentalMonthlyTerms, rentalPayments };
+    }
+
+    let db = loadDB();
+
+    function loadDB() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.houses)) return parsed;
+        }
+      } catch (e) {
+        console.error('localStorage oxunma xətası:', e);
+      }
+      const seed = createSeedData();
+      saveDB(seed);
+      return seed;
+    }
+
+    function saveDB(data = db) {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+      } catch (e) {
+        showToast('Yaddaşda yer çatmır! Şəkil ölçüsünü azaldın.', 'error');
+      }
+    }
+
+    // =========================================================================
+    // BUSINESS LOGIC HELPERS
+    // =========================================================================
+    function getHouse(id) {
+      return db.houses.find(h => h.id === id);
+    }
+
+    function getHouseTypeMeta(type) {
+      return HOUSE_TYPES.find(t => t.value === type) || HOUSE_TYPES[3];
+    }
+
+    function getHouseUtilities(houseId) {
+      return db.utilities.filter(u => u.houseId === houseId);
+    }
+
+    function getUtilityPaymentsForMonth(utilityId, year, monthIndex) {
+      const targetKey = monthKey(year, monthIndex);
+      return db.utilityPayments
+        .filter(p => p.utilityId === utilityId && p.date.startsWith(targetKey))
+        .sort((a, b) => b.date.localeCompare(a.date));
+    }
+
+    function getUtilityTotalForMonth(utilityId, year, monthIndex) {
+      return getUtilityPaymentsForMonth(utilityId, year, monthIndex)
+        .reduce((sum, p) => sum + Number(p.amount || 0), 0);
+    }
+
+    function getActiveTenant(houseId) {
+      return db.tenants.find(t => t.houseId === houseId && t.isActive) || null;
+    }
+
+    function getPastTenants(houseId) {
+      return db.tenants.filter(t => t.houseId === houseId && !t.isActive);
+    }
+
+    function getExpectedRentForMonth(houseId, year, monthIndex) {
+      const key = `${houseId}_${monthKey(year, monthIndex)}`;
+      if (db.rentalMonthlyTerms && db.rentalMonthlyTerms[key] !== undefined) {
+        return Number(db.rentalMonthlyTerms[key]);
+      }
+      const active = getActiveTenant(houseId);
+      return active ? Number(active.monthlyRent || 0) : 0;
+    }
+
+    function getRentalPaymentsForMonth(houseId, year, monthIndex) {
+      const targetKey = monthKey(year, monthIndex);
+      return db.rentalPayments
+        .filter(p => p.houseId === houseId && p.date.startsWith(targetKey))
+        .sort((a, b) => b.date.localeCompare(a.date));
+    }
+
+    function getRentalSummaryForMonth(houseId, year, monthIndex) {
+      const expected = getExpectedRentForMonth(houseId, year, monthIndex);
+      const payments = getRentalPaymentsForMonth(houseId, year, monthIndex);
+      const received = payments.reduce((sum, p) => sum + Number(p.amount || 0), 0);
+      const diff = received - expected;
+      const remaining = diff < 0 ? Math.abs(diff) : 0;
+      const overpaid = diff > 0 ? diff : 0;
+
+      let status = 'unpaid';
+      let statusLabel = 'Ödənilməyib';
+      let statusClass = 'bg-red-50 text-red-700 border-red-200';
+      if (expected === 0 && received === 0) {
+        status = 'none'; statusLabel = 'Təyin edilməyib'; statusClass = 'bg-slate-100 text-slate-600 border-slate-200';
+      } else if (overpaid > 0) {
+        status = 'overpaid'; statusLabel = 'Artıq ödənilib'; statusClass = 'bg-blue-50 text-blue-700 border-blue-200';
+      } else if (received >= expected && expected > 0) {
+        status = 'paid'; statusLabel = 'Tam ödənilib'; statusClass = 'bg-emerald-50 text-emerald-700 border-emerald-200';
+      } else if (received > 0) {
+        status = 'partial'; statusLabel = 'Qismən ödənilib'; statusClass = 'bg-amber-50 text-amber-700 border-amber-200';
+      }
+
+      return { expected, received, remaining, overpaid, payments, status, statusLabel, statusClass };
+    }
+
+    // =========================================================================
+    // UI CHROME: HEADER, TOAST, MODAL, ONLINE STATUS
+    // =========================================================================
+    function initMonthYearPickers() {
+      const mSel = document.getElementById('global-month-select');
+      const ySel = document.getElementById('global-year-select');
+      mSel.innerHTML = MONTHS_AZ.map((m, i) => `<option value="${i}" ${i === uiState.selectedMonth ? 'selected' : ''}>${m}</option>`).join('');
+      const years = [];
+      for (let y = todayParts.year - 3; y <= todayParts.year + 2; y++) years.push(y);
+      ySel.innerHTML = years.map(y => `<option value="${y}" ${y === uiState.selectedYear ? 'selected' : ''}>${y}</option>`).join('');
+    }
+
+    function onMonthYearChange() {
+      uiState.selectedMonth = Number(document.getElementById('global-month-select').value);
+      uiState.selectedYear = Number(document.getElementById('global-year-select').value);
+      render();
+    }
+
+    function changeMonth(delta) {
+      let m = uiState.selectedMonth + delta;
+      let y = uiState.selectedYear;
+      if (m < 0) { m = 11; y--; }
+      if (m > 11) { m = 0; y++; }
+      uiState.selectedMonth = m;
+      uiState.selectedYear = y;
+      initMonthYearPickers();
+      render();
+    }
+
+    function updateNetworkStatus() {
+      const online = navigator.onLine;
+      const box = document.getElementById('desktop-sync-status');
+      const dot = document.getElementById('mobile-sync-dot');
+      if (online) {
+        box.className = 'flex items-center gap-2 text-xs font-medium px-3 py-2 rounded-lg bg-indigo-950/60 text-emerald-300';
+        box.innerHTML = '<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>Onlayn · Lokal yaddaş aktiv</span>';
+        dot.className = 'md:hidden w-2.5 h-2.5 rounded-full bg-emerald-500';
+      } else {
+        box.className = 'flex items-center gap-2 text-xs font-medium px-3 py-2 rounded-lg bg-amber-950/80 text-amber-300';
+        box.innerHTML = '<span class="w-2 h-2 rounded-full bg-amber-400 animate-pulse"></span><span>Oflayn rejim (Lokal)</span>';
+        dot.className = 'md:hidden w-2.5 h-2.5 rounded-full bg-amber-500';
+      }
+    }
+    window.addEventListener('online', updateNetworkStatus);
+    window.addEventListener('offline', updateNetworkStatus);
+
+    function showToast(msg, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const el = document.createElement('div');
+      const colors = type === 'error'
+        ? 'bg-red-600 text-white'
+        : type === 'info'
+          ? 'bg-slate-800 text-white'
+          : 'bg-emerald-600 text-white';
+      const icon = type === 'error' ? 'fa-circle-exclamation' : type === 'info' ? 'fa-circle-info' : 'fa-circle-check';
+      el.className = `${colors} px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center gap-2.5 pointer-events-auto fade-in`;
+      el.innerHTML = `<i class="fa-solid ${icon}"></i><span>${escapeHtml(msg)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => {
+        el.style.opacity = '0';
+        el.style.transition = 'opacity 0.25s';
+        setTimeout(() => el.remove(), 250);
+      }, 2800);
+    }
+
+    function openModal(title, bodyHtml, maxWidth = 'sm:max-w-lg') {
+      document.getElementById('modal-title').textContent = title;
+      document.getElementById('modal-body').innerHTML = bodyHtml;
+      const dialog = document.getElementById('modal-dialog');
+      dialog.className = `bg-white w-full ${maxWidth} rounded-t-2xl sm:rounded-2xl shadow-2xl max-h-[92vh] flex flex-col overflow-hidden fade-in`;
+      document.getElementById('modal-root').classList.remove('hidden');
+    }
+
+    function closeModal() {
+      document.getElementById('modal-root').classList.add('hidden');
+    }
+
+    function confirmAction(title, message, onConfirm, confirmLabel = 'Bəli, sil') {
+      openModal(title, `
+        <div class="space-y-4">
+          <div class="flex items-start gap-3 p-3.5 rounded-xl bg-red-50 border border-red-100 text-red-800 text-sm">
+            <i class="fa-solid fa-triangle-exclamation text-red-600 mt-0.5 text-lg"></i>
+            <p>${message}</p>
+          </div>
+          <div class="flex items-center justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold transition">Ləğv et</button>
+            <button type="button" id="confirm-yes-btn" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold transition">${escapeHtml(confirmLabel)}</button>
+          </div>
+        </div>
+      `, 'sm:max-w-md');
+      document.getElementById('confirm-yes-btn').onclick = () => {
+        closeModal();
+        onConfirm();
+      };
+    }
+
+    // =========================================================================
+    // NAVIGATION & RENDER ROUTER
+    // =========================================================================
+    function navigate(view, houseId = null, tab = 'utilities') {
+      uiState.view = view;
+      if (houseId) uiState.selectedHouseId = houseId;
+      if (view === 'house') uiState.houseTab = tab;
+
+      // Update active nav highlights
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        const active = btn.dataset.nav === view || (view === 'house' && btn.dataset.nav === 'dashboard');
+        btn.className = active
+          ? 'nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-semibold transition bg-indigo-600 text-white shadow-sm'
+          : 'nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition text-indigo-100 hover:bg-indigo-800/60';
+      });
+      document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
+        const active = btn.dataset.nav === view || (view === 'house' && btn.dataset.nav === 'dashboard');
+        btn.className = active
+          ? 'mobile-nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-brand-600'
+          : 'mobile-nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-slate-500';
+      });
+
+      const backBtn = document.getElementById('header-back-btn');
+      if (view === 'house') {
+        backBtn.classList.remove('hidden');
+        backBtn.classList.add('flex');
+      } else {
+        backBtn.classList.add('hidden');
+        backBtn.classList.remove('flex');
+      }
+
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function render() {
+      const container = document.getElementById('app-view');
+      const titleEl = document.getElementById('page-title');
+      const subEl = document.getElementById('page-subtitle');
+
+      // Destroy previous charts before re-rendering
+      Object.keys(charts).forEach(k => {
+        if (charts[k]) { charts[k].destroy(); charts[k] = null; }
+      });
+
+      const monthLabel = `${MONTHS_AZ[uiState.selectedMonth]} ${uiState.selectedYear}`;
+
+      if (uiState.view === 'dashboard') {
+        titleEl.textContent = 'İdarəetmə Paneli';
+        subEl.textContent = `${monthLabel} · Bütün evlərin kommunal və kirayə vəziyyəti`;
+        container.innerHTML = renderDashboardView();
+      } else if (uiState.view === 'house') {
+        const house = getHouse(uiState.selectedHouseId);
+        if (!house) return navigate('dashboard');
+        titleEl.textContent = house.name;
+        subEl.textContent = `${getHouseTypeMeta(house.type).label}${house.address ? ' · ' + house.address : ''}`;
+        container.innerHTML = renderHouseView(house);
+      } else if (uiState.view === 'search') {
+        titleEl.textContent = 'Vahid Axtarış';
+        subEl.textContent = 'Bütün evlər, xidmətlər, kirayəçilər və ödənişlər üzrə axtarış';
+        container.innerHTML = renderSearchView();
+      } else if (uiState.view === 'reports') {
+        titleEl.textContent = 'Hesabatlar və İxrac';
+        subEl.textContent = `${monthLabel} · Aylıq və illik maliyyə icmalı`;
+        container.innerHTML = renderReportsView();
+        setTimeout(() => initReportCharts(), 40);
+      } else if (uiState.view === 'settings') {
+        titleEl.textContent = 'Parametrlər və Ehtiyat Nüsxə';
+        subEl.textContent = 'Məlumatların saxlanması, JSON ixracı / idxalı və sıfırlama';
+        container.innerHTML = renderSettingsView();
+      }
+    }
+
+    // =========================================================================
+    // 1. DASHBOARD VIEW (Different Desktop Matrix & Mobile Cards)
+    // =========================================================================
+    function renderDashboardView() {
+      const y = uiState.selectedYear;
+      const m = uiState.selectedMonth;
+      const monthLabel = `${MONTHS_AZ[m]} ${y}`;
+
+      // Summary KPI calculations
+      let totalUtilitySpent = 0;
+      let totalPaidServices = 0;
+      let totalUnpaidServices = 0;
+      db.houses.forEach(h => {
+        getHouseUtilities(h.id).filter(u => u.active).forEach(u => {
+          const sum = getUtilityTotalForMonth(u.id, y, m);
+          if (sum > 0) {
+            totalPaidServices++;
+            totalUtilitySpent += sum;
+          } else {
+            totalUnpaidServices++;
+          }
+        });
+      });
+
+      const rentalHouses = db.houses.filter(h => h.type === 'rental');
+      let totalRentExpected = 0;
+      let totalRentReceived = 0;
+      rentalHouses.forEach(h => {
+        const s = getRentalSummaryForMonth(h.id, y, m);
+        totalRentExpected += s.expected;
+        totalRentReceived += s.received;
+      });
+
+      // Collect all distinct utility names for desktop matrix columns
+      const matrixCols = [...DEFAULT_UTILITIES];
+      db.utilities.forEach(u => {
+        if (!matrixCols.includes(u.name)) matrixCols.push(u.name);
+      });
+
+      return `
+        <div class="space-y-6">
+          <!-- KPI Summary Row (Desktop prominent, Mobile compact 2x2) -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 md:gap-4">
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-slate-500">Evlərin sayı</span>
+                <span class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center text-sm"><i class="fa-solid fa-houses-chimney"></i></span>
+              </div>
+              <p class="text-2xl font-bold text-slate-900 mt-2">${db.houses.length}</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">${rentalHouses.length} kirayə evi</p>
+            </div>
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-slate-500">Kommunal xərc</span>
+                <span class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center text-sm"><i class="fa-solid fa-bolt"></i></span>
+              </div>
+              <p class="text-xl sm:text-2xl font-bold text-slate-900 mt-2">${formatMoney(totalUtilitySpent)}</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">${monthLabel}</p>
+            </div>
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-slate-500">Kommunal status</span>
+                <span class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center text-sm"><i class="fa-solid fa-check-double"></i></span>
+              </div>
+              <p class="text-2xl font-bold text-emerald-600 mt-2">${totalPaidServices} <span class="text-sm font-semibold text-red-500">/ ${totalUnpaidServices} gözləyir</span></p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Ödənilib / Ödənilməyib</p>
+            </div>
+            <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
+              <div class="flex items-center justify-between">
+                <span class="text-xs font-medium text-slate-500">Kirayə gəliri</span>
+                <span class="w-8 h-8 rounded-lg bg-amber-50 text-amber-600 flex items-center justify-center text-sm"><i class="fa-solid fa-hand-holding-dollar"></i></span>
+              </div>
+              <p class="text-xl sm:text-2xl font-bold text-slate-900 mt-2">${formatMoney(totalRentReceived)}</p>
+              <p class="text-[11px] text-slate-400 mt-0.5">Hədəf: ${formatMoney(totalRentExpected)}</p>
+            </div>
+          </div>
+
+          <!-- DESKTOP MATRIX VIEW (hidden on mobile) -->
+          <section class="hidden md:block bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div>
+                <h3 class="font-bold text-slate-900">Kommunal Ödənişlər Matrisi (${monthLabel})</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Hər hansı evə klikləyərək daxili xidmətlər və ödəniş tarixçəsinə keçin</p>
+              </div>
+              <div class="flex items-center gap-4 text-xs font-medium">
+                <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-emerald-500 inline-block"></span> Ödənilib</span>
+                <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-red-500 inline-block"></span> Ödənilməyib</span>
+                <span class="flex items-center gap-1.5"><span class="w-3 h-3 rounded-full bg-slate-300 inline-block"></span> Tətbiq edilmir</span>
+              </div>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left border-collapse">
+                <thead class="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
+                  <tr>
+                    <th class="px-6 py-3.5 font-semibold sticky left-0 bg-slate-50 z-10">Ev</th>
+                    ${matrixCols.map(c => `<th class="px-4 py-3.5 font-semibold text-center">${escapeHtml(c)}</th>`).join('')}
+                    <th class="px-5 py-3.5 font-semibold text-right">Cəmi Xərc</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${db.houses.length === 0 ? `
+                    <tr><td colspan="${matrixCols.length + 2}" class="px-6 py-10 text-center text-slate-400">Hələ ev əlavə edilməyib. Yuxarıdakı "Yeni ev" düyməsinə klikləyin.</td></tr>
+                  ` : db.houses.map(h => {
+                    const meta = getHouseTypeMeta(h.type);
+                    const hUtils = getHouseUtilities(h.id);
+                    let rowTotal = 0;
+                    const cells = matrixCols.map(colName => {
+                      const u = hUtils.find(item => item.name.toLowerCase() === colName.toLowerCase());
+                      if (!u || !u.active) {
+                        return `<td class="px-3 py-3 text-center"><span class="inline-flex items-center justify-center px-2.5 py-1 rounded-lg bg-slate-100 text-slate-400 text-xs font-medium">—</span></td>`;
+                      }
+                      const sum = getUtilityTotalForMonth(u.id, y, m);
+                      rowTotal += sum;
+                      if (sum > 0) {
+                        return `<td class="px-3 py-3 text-center">
+                          <span class="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-200">
+                            <i class="fa-solid fa-check text-[10px]"></i> ${formatMoneyShort(sum)}
+                          </span>
+                        </td>`;
+                      }
+                      return `<td class="px-3 py-3 text-center">
+                        <span class="inline-flex items-center justify-center gap-1 px-2.5 py-1 rounded-lg bg-red-100 text-red-700 text-xs font-semibold border border-red-200">
+                          <i class="fa-solid fa-xmark text-[10px]"></i> Yoxdur
+                        </span>
+                      </td>`;
+                    }).join('');
+                    return `
+                      <tr onclick="navigate('house', '${h.id}')" class="hover:bg-indigo-50/50 cursor-pointer transition">
+                        <td class="px-6 py-3.5 sticky left-0 bg-white group-hover:bg-indigo-50/50">
+                          <div class="flex items-center gap-3">
+                            <div class="w-9 h-9 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+                              <i class="fa-solid ${meta.icon}"></i>
+                            </div>
+                            <div>
+                              <p class="font-bold text-slate-900">${escapeHtml(h.name)}</p>
+                              <p class="text-[11px] text-slate-500">${meta.label}</p>
+                            </div>
+                          </div>
+                        </td>
+                        ${cells}
+                        <td class="px-5 py-3.5 text-right font-bold text-slate-900 whitespace-nowrap">${formatMoney(rowTotal)}</td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <!-- DESKTOP RENTAL INCOME PANEL -->
+          ${rentalHouses.length > 0 ? `
+            <section class="hidden md:block bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+              <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                  <h3 class="font-bold text-slate-900">Kirayə Gəlirləri Paneli (${monthLabel})</h3>
+                  <p class="text-xs text-slate-500 mt-0.5">Kirayə gəlirləri kommunal xərclərdən tam ayrı hesablanır</p>
+                </div>
+              </div>
+              <div class="grid grid-cols-1 lg:grid-cols-2 gap-4 p-5">
+                ${rentalHouses.map(h => {
+                  const tenant = getActiveTenant(h.id);
+                  const rs = getRentalSummaryForMonth(h.id, y, m);
+                  const pct = rs.expected > 0 ? Math.min(100, Math.round((rs.received / rs.expected) * 100)) : 0;
+                  return `
+                    <div onclick="navigate('house', '${h.id}', 'rental')" class="border border-slate-200 rounded-2xl p-4 hover:border-indigo-300 hover:bg-indigo-50/20 cursor-pointer transition">
+                      <div class="flex items-start justify-between gap-2">
+                        <div>
+                          <h4 class="font-bold text-slate-900">${escapeHtml(h.name)}</h4>
+                          <p class="text-xs text-slate-500 mt-0.5">${tenant ? `<i class="fa-solid fa-user mr-1"></i>${escapeHtml(tenant.fullName)}` : 'Aktiv kirayəçi yoxdur'}</p>
+                        </div>
+                        <span class="px-2.5 py-1 rounded-full text-xs font-semibold border ${rs.statusClass}">${rs.statusLabel}</span>
+                      </div>
+                      <div class="grid grid-cols-3 gap-2 mt-4 text-center">
+                        <div class="bg-slate-50 rounded-xl p-2">
+                          <p class="text-[11px] text-slate-500">Nəzərdə tutulan</p>
+                          <p class="text-sm font-bold text-slate-900">${formatMoney(rs.expected)}</p>
+                        </div>
+                        <div class="bg-emerald-50 rounded-xl p-2">
+                          <p class="text-[11px] text-emerald-700">Alınan</p>
+                          <p class="text-sm font-bold text-emerald-700">${formatMoney(rs.received)}</p>
+                        </div>
+                        <div class="bg-${rs.overpaid > 0 ? 'blue' : 'red'}-50 rounded-xl p-2">
+                          <p class="text-[11px] text-${rs.overpaid > 0 ? 'blue' : 'red'}-700">${rs.overpaid > 0 ? 'Artıq ödəniş' : 'Qalıq'}</p>
+                          <p class="text-sm font-bold text-${rs.overpaid > 0 ? 'blue' : 'red'}-700">${formatMoney(rs.overpaid > 0 ? rs.overpaid : rs.remaining)}</p>
+                        </div>
+                      </div>
+                      <div class="mt-3 h-2 bg-slate-100 rounded-full overflow-hidden">
+                        <div class="h-full bg-emerald-500 rounded-full transition-all" style="width:${pct}%"></div>
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </section>
+          ` : ''}
+
+          <!-- MOBILE SIMPLE CARDS VIEW (visible only on small screens) -->
+          <section class="md:hidden space-y-3">
+            <div class="flex items-center justify-between px-1">
+              <h3 class="text-sm font-bold text-slate-700 uppercase tracking-wide">Evlərim (${db.houses.length})</h3>
+              <span class="text-xs text-slate-500">${monthLabel}</span>
+            </div>
+            ${db.houses.length === 0 ? `
+              <div class="bg-white rounded-2xl p-8 text-center border border-slate-200">
+                <p class="text-slate-500 text-sm">Hələ ev əlavə edilməyib.</p>
+                <button onclick="openHouseModal()" class="mt-3 px-4 py-2 bg-brand-600 text-white rounded-xl text-sm font-semibold">İlk evi əlavə et</button>
+              </div>
+            ` : db.houses.map(h => {
+              const meta = getHouseTypeMeta(h.type);
+              const activeUtils = getHouseUtilities(h.id).filter(u => u.active);
+              let paidCount = 0;
+              let unpaidCount = 0;
+              activeUtils.forEach(u => {
+                if (getUtilityTotalForMonth(u.id, y, m) > 0) paidCount++;
+                else unpaidCount++;
+              });
+              const rs = h.type === 'rental' ? getRentalSummaryForMonth(h.id, y, m) : null;
+              return `
+                <button onclick="navigate('house', '${h.id}')" class="w-full text-left bg-white rounded-2xl p-4 border border-slate-200/90 shadow-xs active:scale-[0.99] transition">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-3 min-w-0">
+                      <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl shrink-0">
+                        <i class="fa-solid ${meta.icon}"></i>
+                      </div>
+                      <div class="min-w-0">
+                        <h4 class="font-bold text-base text-slate-900 truncate">${escapeHtml(h.name)}</h4>
+                        <p class="text-xs text-slate-500">${meta.label}</p>
+                      </div>
+                    </div>
+                    <i class="fa-solid fa-chevron-right text-slate-300"></i>
+                  </div>
+                  <div class="mt-3.5 pt-3 border-t border-slate-100 flex flex-wrap items-center gap-2 text-xs font-semibold">
+                    <span class="px-2.5 py-1 rounded-lg bg-emerald-50 text-emerald-700">
+                      <i class="fa-solid fa-check mr-1"></i>${paidCount} ödənilib
+                    </span>
+                    <span class="px-2.5 py-1 rounded-lg ${unpaidCount > 0 ? 'bg-red-50 text-red-700' : 'bg-slate-100 text-slate-500'}">
+                      <i class="fa-solid fa-clock mr-1"></i>${unpaidCount} gözləyir
+                    </span>
+                    ${rs ? `
+                      <span class="ml-auto px-2.5 py-1 rounded-lg border ${rs.statusClass}">
+                        Kirayə: ${rs.statusLabel}
+                      </span>
+                    ` : ''}
+                  </div>
+                </button>
+              `;
+            }).join('')}
+          </section>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 2. HOUSE DETAIL VIEW (Utilities & Rental Management Tabs)
+    // =========================================================================
+    function renderHouseView(house) {
+      const meta = getHouseTypeMeta(house.type);
+      const isRental = house.type === 'rental';
+      const y = uiState.selectedYear;
+      const m = uiState.selectedMonth;
+      const monthLabel = `${MONTHS_AZ[m]} ${y}`;
+
+      const tabHtml = isRental ? `
+        <div class="flex bg-slate-200/70 p-1 rounded-xl w-full sm:w-auto">
+          <button onclick="navigate('house', '${house.id}', 'utilities')" class="flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-semibold transition ${uiState.houseTab === 'utilities' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+            <i class="fa-solid fa-bolt mr-1.5"></i>Kommunal Xidmətlər
+          </button>
+          <button onclick="navigate('house', '${house.id}', 'rental')" class="flex-1 sm:flex-initial px-4 py-2 rounded-lg text-sm font-semibold transition ${uiState.houseTab === 'rental' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-600 hover:text-slate-900'}">
+            <i class="fa-solid fa-key mr-1.5"></i>Kirayə İdarəetməsi
+          </button>
+        </div>
+      ` : '';
+
+      return `
+        <div class="space-y-5">
+          <!-- House Info Header Card -->
+          <div class="bg-white rounded-2xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-3.5">
+              <div class="w-12 h-12 rounded-2xl bg-indigo-50 text-indigo-600 flex items-center justify-center text-xl shrink-0">
+                <i class="fa-solid ${meta.icon}"></i>
+              </div>
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <h3 class="text-lg font-bold text-slate-900">${escapeHtml(house.name)}</h3>
+                  <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border ${meta.badge}">${meta.label}</span>
+                </div>
+                <p class="text-xs text-slate-500 mt-0.5">${house.address ? escapeHtml(house.address) : 'Ünvan qeyd edilməyib'}${house.note ? ' · ' + escapeHtml(house.note) : ''}</p>
+              </div>
+            </div>
+            <div class="flex items-center gap-2 self-end sm:self-center">
+              <button onclick="openHouseModal('${house.id}')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition flex items-center gap-1.5">
+                <i class="fa-solid fa-pen"></i><span>Redaktə</span>
+              </button>
+              <button onclick="deleteHouse('${house.id}')" class="px-3 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs font-semibold transition flex items-center gap-1.5">
+                <i class="fa-solid fa-trash"></i><span>Sil</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Tabs + Month Context -->
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            ${tabHtml}
+            <div class="flex items-center gap-2">
+              ${uiState.houseTab === 'utilities' ? `
+                <button onclick="openUtilityModal('${house.id}')" class="px-3.5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-xs font-semibold transition flex items-center gap-1.5">
+                  <i class="fa-solid fa-plus"></i><span>Xidmət əlavə et</span>
+                </button>
+              ` : ''}
+            </div>
+          </div>
+
+          <!-- Active Tab Content -->
+          ${uiState.houseTab === 'rental' && isRental ? renderRentalTab(house, y, m, monthLabel) : renderUtilitiesTab(house, y, m, monthLabel)}
+        </div>
+      `;
+    }
+
+    function renderUtilitiesTab(house, y, m, monthLabel) {
+      const utilities = getHouseUtilities(house.id);
+      if (utilities.length === 0) {
+        return `<div class="bg-white rounded-2xl p-8 text-center border border-slate-200 text-slate-500 text-sm">Bu ev üçün kommunal xidmət əlavə edilməyib.</div>`;
+      }
+
+      return `
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+          ${utilities.map(u => {
+            const monthPayments = getUtilityPaymentsForMonth(u.id, y, m);
+            const monthTotal = monthPayments.reduce((s, p) => s + Number(p.amount || 0), 0);
+            const allPayments = db.utilityPayments.filter(p => p.utilityId === u.id).sort((a, b) => b.date.localeCompare(a.date));
+            const lastDate = allPayments.length > 0 ? formatDateAZ(allPayments[0].date) : 'Heç vaxt';
+            const paid = monthTotal > 0;
+
+            return `
+              <div class="bg-white rounded-2xl border ${!u.active ? 'border-slate-200 opacity-65' : paid ? 'border-emerald-200' : 'border-red-200'} shadow-xs p-4 flex flex-col justify-between gap-4">
+                <div>
+                  <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                      <h4 class="font-bold text-slate-900 truncate">${escapeHtml(u.name)}</h4>
+                      <p class="text-[11px] text-slate-500 mt-0.5">Son ödəniş: ${lastDate}</p>
+                    </div>
+                    ${!u.active ? `
+                      <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-slate-100 text-slate-500 border border-slate-200">Deaktiv</span>
+                    ` : paid ? `
+                      <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200">Ödənilib</span>
+                    ` : `
+                      <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-red-100 text-red-700 border border-red-200">Ödənilməyib</span>
+                    `}
+                  </div>
+
+                  <div class="mt-4 p-3 rounded-xl bg-slate-50 flex items-center justify-between">
+                    <span class="text-xs text-slate-500">${monthLabel} cəmi</span>
+                    <span class="text-base font-bold ${paid ? 'text-emerald-700' : 'text-slate-400'}">${formatMoney(monthTotal)}</span>
+                  </div>
+                  <p class="text-[11px] text-slate-400 mt-1.5">${monthPayments.length} ödəniş qeydiyyatı (${monthLabel})</p>
+                </div>
+
+                <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
+                  <button onclick="openUtilityPaymentModal('${house.id}', '${u.id}')" ${!u.active ? 'disabled' : ''} class="flex-1 px-3 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 disabled:bg-slate-200 disabled:text-slate-400 text-white text-xs font-semibold transition flex items-center justify-center gap-1.5">
+                    <i class="fa-solid fa-plus"></i><span>Ödəniş</span>
+                  </button>
+                  <button onclick="openUtilityHistoryModal('${u.id}')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition" title="Tarixçə">
+                    <i class="fa-solid fa-clock-rotate-left"></i>
+                  </button>
+                  <button onclick="openUtilityModal('${house.id}', '${u.id}')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition" title="Redaktə">
+                    <i class="fa-solid fa-gear"></i>
+                  </button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 3. RENTAL MANAGEMENT TAB
+    // =========================================================================
+    function renderRentalTab(house, y, m, monthLabel) {
+      const tenant = getActiveTenant(house.id);
+      const pastTenants = getPastTenants(house.id);
+      const rs = getRentalSummaryForMonth(house.id, y, m);
+      const allRentalPayments = db.rentalPayments
+        .filter(p => p.houseId === house.id)
+        .sort((a, b) => b.date.localeCompare(a.date));
+
+      return `
+        <div class="space-y-5">
+          <!-- Monthly Rent Summary Card -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-100">
+              <div>
+                <h4 class="font-bold text-slate-900">Aylıq Kirayə Hesabı (${monthLabel})</h4>
+                <p class="text-xs text-slate-500 mt-0.5">Hissə-hissə ödənişlər avtomatik toplanır. Məbləğ dəyişikliyi əvvəlki aylara təsir etmir.</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="px-3 py-1 rounded-full text-xs font-bold border ${rs.statusClass}">${rs.statusLabel}</span>
+                <button onclick="openChangeMonthlyRentModal('${house.id}')" class="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
+                  <i class="fa-solid fa-pen mr-1"></i>Aylıq məbləğ
+                </button>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mt-4">
+              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-100">
+                <p class="text-xs text-slate-500">Nəzərdə tutulan</p>
+                <p class="text-lg font-bold text-slate-900 mt-1">${formatMoney(rs.expected)}</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-emerald-50 border border-emerald-100">
+                <p class="text-xs text-emerald-700">Alınan məbləğ</p>
+                <p class="text-lg font-bold text-emerald-700 mt-1">${formatMoney(rs.received)}</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-red-50 border border-red-100">
+                <p class="text-xs text-red-700">Qalıq məbləğ</p>
+                <p class="text-lg font-bold text-red-700 mt-1">${formatMoney(rs.remaining)}</p>
+              </div>
+              <div class="p-3.5 rounded-xl bg-blue-50 border border-blue-100">
+                <p class="text-xs text-blue-700">Artıq ödəniş</p>
+                <p class="text-lg font-bold text-blue-700 mt-1">${formatMoney(rs.overpaid)}</p>
+              </div>
+            </div>
+
+            <div class="mt-4 flex flex-wrap items-center gap-2">
+              <button onclick="openRentalPaymentModal('${house.id}')" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition flex items-center gap-2">
+                <i class="fa-solid fa-plus"></i><span>Kirayə ödənişi qəbul et</span>
+              </button>
+              <button onclick="openTenantModal('${house.id}', true)" class="px-4 py-2.5 rounded-xl bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-sm font-semibold transition flex items-center gap-2">
+                <i class="fa-solid fa-user-plus"></i><span>${tenant ? 'Yeni kirayəçi təyin et' : 'Kirayəçi əlavə et'}</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Active Tenant Card -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+              <div class="flex items-center justify-between mb-3">
+                <h4 class="font-bold text-slate-900">Cari Kirayəçi</h4>
+                ${tenant ? `<button onclick="openTenantModal('${house.id}', false, '${tenant.id}')" class="text-xs font-semibold text-indigo-600 hover:underline"><i class="fa-solid fa-pen mr-1"></i>Redaktə</button>` : ''}
+              </div>
+              ${tenant ? `
+                <div class="space-y-2.5 text-sm">
+                  <div class="flex justify-between"><span class="text-slate-500">Ad və soyad:</span><span class="font-semibold text-slate-900">${escapeHtml(tenant.fullName)}</span></div>
+                  <div class="flex justify-between"><span class="text-slate-500">Telefon:</span><span class="font-medium text-slate-900">${escapeHtml(tenant.phone || '-')}</span></div>
+                  <div class="flex justify-between"><span class="text-slate-500">Şəxsiyyət vəsiqəsi:</span><span class="font-medium text-slate-900">${escapeHtml(tenant.idCard || '-')}</span></div>
+                  <div class="flex justify-between"><span class="text-slate-500">Başlama tarixi:</span><span class="font-medium text-slate-900">${formatDateAZ(tenant.startDate)}</span></div>
+                  <div class="flex justify-between"><span class="text-slate-500">Müqavilə:</span><span class="font-medium text-slate-900">${escapeHtml(tenant.contractInfo || '-')}</span></div>
+                  <div class="flex justify-between"><span class="text-slate-500">Aylıq kirayə:</span><span class="font-bold text-emerald-700">${formatMoney(tenant.monthlyRent)}</span></div>
+                  ${tenant.notes ? `<div class="pt-2 border-t border-slate-100 text-xs text-slate-600"><strong>Qeyd:</strong> ${escapeHtml(tenant.notes)}</div>` : ''}
+                </div>
+              ` : `<p class="text-sm text-slate-500">Hazırda aktiv kirayəçi təyin edilməyib.</p>`}
+            </div>
+
+            <!-- Past Tenants Archive -->
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
+              <h4 class="font-bold text-slate-900 mb-3">Əvvəlki Kirayəçilər Arxivi (${pastTenants.length})</h4>
+              ${pastTenants.length === 0 ? `<p class="text-sm text-slate-500">Arxivdə əvvəlki kirayəçi yoxdur.</p>` : `
+                <div class="space-y-2.5">
+                  ${pastTenants.map(pt => {
+                    const ptTotal = db.rentalPayments.filter(p => p.tenantId === pt.id).reduce((s, p) => s + Number(p.amount || 0), 0);
+                    return `
+                      <div class="p-3 rounded-xl bg-slate-50 border border-slate-200/70 text-xs">
+                        <div class="flex justify-between font-bold text-slate-800">
+                          <span>${escapeHtml(pt.fullName)}</span>
+                          <span class="text-emerald-700">${formatMoney(ptTotal)}</span>
+                        </div>
+                        <p class="text-slate-500 mt-1">${formatDateAZ(pt.startDate)} – ${formatDateAZ(pt.endDate)} · ${escapeHtml(pt.phone || '-')}</p>
+                        ${pt.contractInfo ? `<p class="text-slate-400 mt-0.5">${escapeHtml(pt.contractInfo)}</p>` : ''}
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              `}
+            </div>
+          </div>
+
+          <!-- Rental Payments History Table -->
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+              <h4 class="font-bold text-slate-900">Bütün Kirayə Ödəniş Tarixçəsi (${allRentalPayments.length})</h4>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+                  <tr>
+                    <th class="px-5 py-3">Tarix</th>
+                    <th class="px-4 py-3">Kirayəçi</th>
+                    <th class="px-4 py-3">Qeyd / Qəbz</th>
+                    <th class="px-4 py-3 text-right">Məbləğ</th>
+                    <th class="px-5 py-3 text-right">Əməliyyat</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${allRentalPayments.length === 0 ? `
+                    <tr><td colspan="5" class="px-5 py-8 text-center text-slate-400">Hələ kirayə ödənişi qeydə alınmayıb.</td></tr>
+                  ` : allRentalPayments.map(p => {
+                    const t = db.tenants.find(x => x.id === p.tenantId);
+                    return `
+                      <tr class="hover:bg-slate-50">
+                        <td class="px-5 py-3 font-medium whitespace-nowrap">${formatDateAZ(p.date)}</td>
+                        <td class="px-4 py-3 text-slate-700">${t ? escapeHtml(t.fullName) : '-'}</td>
+                        <td class="px-4 py-3 text-slate-500 text-xs">
+                          ${escapeHtml(p.note || '-')}
+                          ${p.receiptName ? `<button onclick="previewReceipt('${p.receiptName}', '${p.receiptData || ''}')" class="ml-2 text-indigo-600 hover:underline"><i class="fa-solid fa-paperclip"></i> ${escapeHtml(p.receiptName)}</button>` : ''}
+                        </td>
+                        <td class="px-4 py-3 text-right font-bold text-emerald-700 whitespace-nowrap">${formatMoney(p.amount)}</td>
+                        <td class="px-5 py-3 text-right whitespace-nowrap">
+                          <button onclick="openRentalPaymentModal('${house.id}', '${p.id}')" class="p-1.5 text-slate-500 hover:text-indigo-600"><i class="fa-solid fa-pen"></i></button>
+                          <button onclick="deleteRentalPayment('${p.id}')" class="p-1.5 text-slate-500 hover:text-red-600"><i class="fa-solid fa-trash"></i></button>
+                        </td>
+                      </tr>
+                    `;
+                  }).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 4. UNIFIED SEARCH VIEW
+    // =========================================================================
+    function renderSearchView() {
+      const f = uiState.searchFilters;
+
+      // Combine all payments (utility + rental)
+      const allRecords = [];
+      db.utilityPayments.forEach(p => {
+        const h = getHouse(p.houseId);
+        const u = db.utilities.find(x => x.id === p.utilityId);
+        allRecords.push({
+          kind: 'utility',
+          id: p.id,
+          date: p.date,
+          amount: Number(p.amount || 0),
+          houseId: p.houseId,
+          houseName: h ? h.name : 'Silinmiş ev',
+          label: u ? u.name : 'Xidmət',
+          person: '',
+          note: p.note || ''
+        });
+      });
+      db.rentalPayments.forEach(p => {
+        const h = getHouse(p.houseId);
+        const t = db.tenants.find(x => x.id === p.tenantId);
+        allRecords.push({
+          kind: 'rental',
+          id: p.id,
+          date: p.date,
+          amount: Number(p.amount || 0),
+          houseId: p.houseId,
+          houseName: h ? h.name : 'Silinmiş ev',
+          label: 'Kirayə ödənişi',
+          person: t ? t.fullName : '',
+          note: p.note || ''
+        });
+      });
+
+      const q = f.query.trim().toLowerCase();
+      const filtered = allRecords.filter(r => {
+        if (f.type !== 'all' && r.kind !== f.type) return false;
+        const { year, month } = getYearMonthFromISO(r.date);
+        if (f.year !== 'all' && String(year) !== f.year) return false;
+        if (f.month !== 'all' && String(month) !== f.month) return false;
+        if (f.minAmount !== '' && r.amount < Number(f.minAmount)) return false;
+        if (f.maxAmount !== '' && r.amount > Number(f.maxAmount)) return false;
+        if (q) {
+          const hay = `${r.houseName} ${r.label} ${r.person} ${r.note} ${formatDateAZ(r.date)}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      }).sort((a, b) => b.date.localeCompare(a.date));
+
+      const totalSum = filtered.reduce((s, r) => s + r.amount, 0);
+
+      const years = [...new Set(allRecords.map(r => getYearMonthFromISO(r.date).year))].sort((a, b) => b - a);
+      if (!years.includes(todayParts.year)) years.unshift(todayParts.year);
+
+      return `
+        <div class="space-y-5">
+          <!-- Filters Card -->
+          <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
+              <div class="lg:col-span-2">
+                <label class="text-xs font-semibold text-slate-600 block mb-1">Axtarış mətni</label>
+                <input type="text" id="sf-query" value="${escapeHtml(f.query)}" placeholder="Ev, xidmət, kirayəçi, qeyd..." class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              </div>
+              <div>
+                <label class="text-xs font-semibold text-slate-600 block mb-1">Növ</label>
+                <select id="sf-type" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                  <option value="all" ${f.type === 'all' ? 'selected' : ''}>Hamısı</option>
+                  <option value="utility" ${f.type === 'utility' ? 'selected' : ''}>Kommunal</option>
+                  <option value="rental" ${f.type === 'rental' ? 'selected' : ''}>Kirayə</option>
+                </select>
+              </div>
+              <div>
+                <label class="text-xs font-semibold text-slate-600 block mb-1">İl</label>
+                <select id="sf-year" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                  <option value="all">Bütün illər</option>
+                  ${years.map(y => `<option value="${y}" ${f.year === String(y) ? 'selected' : ''}>${y}</option>`).join('')}
+                </select>
+              </div>
+              <div>
+                <label class="text-xs font-semibold text-slate-600 block mb-1">Ay</label>
+                <select id="sf-month" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+                  <option value="all">Bütün aylar</option>
+                  ${MONTHS_AZ.map((m, i) => `<option value="${i}" ${f.month === String(i) ? 'selected' : ''}>${m}</option>`).join('')}
+                </select>
+              </div>
+              <div class="flex items-end gap-2">
+                <button onclick="applySearchFilters()" class="flex-1 px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition">Axtar</button>
+                <button onclick="resetSearchFilters()" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-600 text-sm font-semibold transition" title="Sıfırla"><i class="fa-solid fa-rotate-left"></i></button>
+              </div>
+            </div>
+
+            <!-- Quick Filters -->
+            <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
+              <span class="text-xs text-slate-500 font-medium">Tez axtarış:</span>
+              <button onclick="quickSearch('İşıq', 'utility', '${todayParts.year}', 'all')" class="px-3 py-1 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition">Bu ilki işıq ödənişləri</button>
+              <button onclick="quickSearch('', 'utility', 'all', '${todayParts.month}')" class="px-3 py-1 rounded-full bg-blue-50 hover:bg-blue-100 text-blue-700 text-xs font-semibold transition">${MONTHS_AZ[todayParts.month]} kommunal</button>
+              <button onclick="quickSearch('', 'rental', 'all', 'all')" class="px-3 py-1 rounded-full bg-emerald-50 hover:bg-emerald-100 text-emerald-700 text-xs font-semibold transition">Bütün kirayə ödənişləri</button>
+            </div>
+          </div>
+
+          <!-- Results -->
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2">
+              <h4 class="font-bold text-slate-900">Nəticələr (${filtered.length} qeyd)</h4>
+              <span class="px-3 py-1 rounded-full bg-indigo-50 text-indigo-700 text-sm font-bold">Ümumi cəm: ${formatMoney(totalSum)}</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-sm text-left">
+                <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+                  <tr>
+                    <th class="px-5 py-3">Tarix</th>
+                    <th class="px-4 py-3">Ev</th>
+                    <th class="px-4 py-3">Növ / Xidmət</th>
+                    <th class="px-4 py-3">Kirayəçi / Qeyd</th>
+                    <th class="px-5 py-3 text-right">Məbləğ</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${filtered.length === 0 ? `
+                    <tr><td colspan="5" class="px-5 py-10 text-center text-slate-400">Axtarış kriteriyalarına uyğun qeyd tapılmadı.</td></tr>
+                  ` : filtered.map(r => `
+                    <tr onclick="navigate('house', '${r.houseId}', '${r.kind === 'rental' ? 'rental' : 'utilities'}')" class="hover:bg-indigo-50/40 cursor-pointer transition">
+                      <td class="px-5 py-3 font-medium whitespace-nowrap">${formatDateAZ(r.date)}</td>
+                      <td class="px-4 py-3 font-semibold text-slate-900">${escapeHtml(r.houseName)}</td>
+                      <td class="px-4 py-3">
+                        <span class="px-2 py-0.5 rounded-full text-xs font-semibold ${r.kind === 'rental' ? 'bg-emerald-100 text-emerald-800' : 'bg-blue-100 text-blue-800'}">
+                          ${escapeHtml(r.label)}
+                        </span>
+                      </td>
+                      <td class="px-4 py-3 text-slate-500 text-xs">${escapeHtml([r.person, r.note].filter(Boolean).join(' · ') || '-')}</td>
+                      <td class="px-5 py-3 text-right font-bold whitespace-nowrap ${r.kind === 'rental' ? 'text-emerald-700' : 'text-slate-900'}">${formatMoney(r.amount)}</td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    function applySearchFilters() {
+      uiState.searchFilters.query = document.getElementById('sf-query').value;
+      uiState.searchFilters.type = document.getElementById('sf-type').value;
+      uiState.searchFilters.year = document.getElementById('sf-year').value;
+      uiState.searchFilters.month = document.getElementById('sf-month').value;
+      render();
+    }
+
+    function quickSearch(query, type, year, month) {
+      uiState.searchFilters = { query, type, year, month, minAmount: '', maxAmount: '' };
+      render();
+    }
+
+    function resetSearchFilters() {
+      uiState.searchFilters = { query: '', type: 'all', year: 'all', month: 'all', minAmount: '', maxAmount: '' };
+      render();
+    }
+
+    // =========================================================================
+    // 5. REPORTS & EXPORT VIEW (Chart.js, UTF-8 CSV, Print PDF)
+    // =========================================================================
+    function renderReportsView() {
+      const y = uiState.selectedYear;
+      const m = uiState.selectedMonth;
+      const monthLabel = `${MONTHS_AZ[m]} ${y}`;
+
+      const houseUtilityRows = db.houses.map(h => {
+        const utils = getHouseUtilities(h.id);
+        let monthSum = 0;
+        let yearSum = 0;
+        utils.forEach(u => {
+          monthSum += getUtilityTotalForMonth(u.id, y, m);
+          yearSum += db.utilityPayments
+            .filter(p => p.utilityId === u.id && p.date.startsWith(`${y}-`))
+            .reduce((s, p) => s + Number(p.amount || 0), 0);
+        });
+        return { name: h.name, monthSum, yearSum };
+      });
+
+      const rentalHouses = db.houses.filter(h => h.type === 'rental');
+      const rentalRows = rentalHouses.map(h => {
+        const ms = getRentalSummaryForMonth(h.id, y, m);
+        const yearReceived = db.rentalPayments
+          .filter(p => p.houseId === h.id && p.date.startsWith(`${y}-`))
+          .reduce((s, p) => s + Number(p.amount || 0), 0);
+        return { name: h.name, expected: ms.expected, received: ms.received, remaining: ms.remaining, yearReceived };
+      });
+
+      return `
+        <div class="space-y-6">
+          <!-- Export Actions Bar -->
+          <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3 no-print">
+            <div>
+              <h3 class="font-bold text-slate-900">Hesabat Dövrü: ${monthLabel}</h3>
+              <p class="text-xs text-slate-500">Excel (CSV) faylı UTF-8 BOM ilə ixrac edilir ki, Azərbaycan hərfləri düzgün açılsın.</p>
+            </div>
+            <div class="flex items-center gap-2">
+              <button onclick="exportReportsCSV()" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold transition flex items-center gap-2">
+                <i class="fa-solid fa-file-excel"></i><span>Excel (CSV) ixrac et</span>
+              </button>
+              <button onclick="window.print()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-sm font-semibold transition flex items-center gap-2">
+                <i class="fa-solid fa-print"></i><span>PDF / Çap et</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Charts Row -->
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs print-card">
+              <h4 class="font-bold text-slate-900 text-sm mb-3">İllik Kommunal Xərclər Dinamikası (${y})</h4>
+              <div class="h-64 relative"><canvas id="chart-utility-monthly"></canvas></div>
+            </div>
+            <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs print-card">
+              <h4 class="font-bold text-slate-900 text-sm mb-3">Evlər üzrə İllik Kommunal Bölgüsü (${y})</h4>
+              <div class="h-64 relative"><canvas id="chart-utility-house"></canvas></div>
+            </div>
+          </div>
+
+          <!-- Utility Summary Table -->
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden print-card">
+            <div class="px-5 py-4 border-b border-slate-100">
+              <h4 class="font-bold text-slate-900">Ev üzrə Kommunal Xərclər Hesabatı</h4>
+            </div>
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+                <tr>
+                  <th class="px-5 py-3">Ev</th>
+                  <th class="px-5 py-3 text-right">${monthLabel}</th>
+                  <th class="px-5 py-3 text-right">${y}-ci il cəmi</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${houseUtilityRows.map(r => `
+                  <tr>
+                    <td class="px-5 py-3 font-semibold text-slate-900">${escapeHtml(r.name)}</td>
+                    <td class="px-5 py-3 text-right">${formatMoney(r.monthSum)}</td>
+                    <td class="px-5 py-3 text-right font-bold text-indigo-700">${formatMoney(r.yearSum)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+
+          <!-- Rental Summary Table -->
+          <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden print-card">
+            <div class="px-5 py-4 border-b border-slate-100">
+              <h4 class="font-bold text-slate-900">Kirayə Gəlirləri Hesabatı</h4>
+            </div>
+            <table class="w-full text-sm text-left">
+              <thead class="bg-slate-50 text-xs uppercase text-slate-500 border-b border-slate-200">
+                <tr>
+                  <th class="px-5 py-3">Kirayə Evi</th>
+                  <th class="px-4 py-3 text-right">Nəzərdə tutulan</th>
+                  <th class="px-4 py-3 text-right">Alınan (${monthLabel})</th>
+                  <th class="px-4 py-3 text-right">Qalıq</th>
+                  <th class="px-5 py-3 text-right">${y}-ci il cəmi</th>
+                </tr>
+              </thead>
+              <tbody class="divide-y divide-slate-100">
+                ${rentalRows.length === 0 ? `
+                  <tr><td colspan="5" class="px-5 py-6 text-center text-slate-400">Kirayə verilən ev yoxdur.</td></tr>
+                ` : rentalRows.map(r => `
+                  <tr>
+                    <td class="px-5 py-3 font-semibold text-slate-900">${escapeHtml(r.name)}</td>
+                    <td class="px-4 py-3 text-right">${formatMoney(r.expected)}</td>
+                    <td class="px-4 py-3 text-right text-emerald-700 font-semibold">${formatMoney(r.received)}</td>
+                    <td class="px-4 py-3 text-right text-red-600">${formatMoney(r.remaining)}</td>
+                    <td class="px-5 py-3 text-right font-bold text-emerald-700">${formatMoney(r.yearReceived)}</td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      `;
+    }
+
+    function initReportCharts() {
+      const y = uiState.selectedYear;
+      const c1 = document.getElementById('chart-utility-monthly');
+      const c2 = document.getElementById('chart-utility-house');
+      if (!c1 || !c2 || typeof Chart === 'undefined') return;
+
+      const monthlyTotals = MONTHS_AZ.map((_, mIdx) => {
+        const key = monthKey(y, mIdx);
+        return db.utilityPayments
+          .filter(p => p.date.startsWith(key))
+          .reduce((s, p) => s + Number(p.amount || 0), 0);
+      });
+
+      charts.utilityMonthly = new Chart(c1, {
+        type: 'bar',
+        data: {
+          labels: MONTHS_AZ.map(m => m.slice(0, 3)),
+          datasets: [{
+            label: 'Kommunal xərc (AZN)',
+            data: monthlyTotals,
+            backgroundColor: '#4f46e5',
+            borderRadius: 6
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: false } } }
+      });
+
+      const houseLabels = db.houses.map(h => h.name);
+      const houseTotals = db.houses.map(h => {
+        return db.utilityPayments
+          .filter(p => p.houseId === h.id && p.date.startsWith(`${y}-`))
+          .reduce((s, p) => s + Number(p.amount || 0), 0);
+      });
+
+      charts.utilityByHouse = new Chart(c2, {
+        type: 'doughnut',
+        data: {
+          labels: houseLabels,
+          datasets: [{
+            data: houseTotals,
+            backgroundColor: ['#4f46e5', '#0ea5e9', '#10b981', '#f59e0b', '#ec4899', '#64748b']
+          }]
+        },
+        options: { responsive: true, maintainAspectRatio: false }
+      });
+    }
+
+    function exportReportsCSV() {
+      let csv = '\uFEFF'; // UTF-8 BOM for Azerbaijani characters in Excel
+      csv += 'Növ,Tarix,Ev,Xidmət/Kirayəçi,Məbləğ (AZN),Qeyd\n';
+
+      db.utilityPayments.forEach(p => {
+        const h = getHouse(p.houseId);
+        const u = db.utilities.find(x => x.id === p.utilityId);
+        csv += `"Kommunal","${formatDateAZ(p.date)}","${(h?.name || '').replace(/"/g, '""')}","${(u?.name || '').replace(/"/g, '""')}","${Number(p.amount).toFixed(2)}","${(p.note || '').replace(/"/g, '""')}"\n`;
+      });
+      db.rentalPayments.forEach(p => {
+        const h = getHouse(p.houseId);
+        const t = db.tenants.find(x => x.id === p.tenantId);
+        csv += `"Kirayə","${formatDateAZ(p.date)}","${(h?.name || '').replace(/"/g, '""')}","${(t?.fullName || '').replace(/"/g, '""')}","${Number(p.amount).toFixed(2)}","${(p.note || '').replace(/"/g, '""')}"\n`;
+      });
+
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ev-idareetme-hesabat-${getTodayISO()}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Excel (CSV) hesabatı uğurla yükləndi!');
+    }
+
+    // =========================================================================
+    // 6. SETTINGS / BACKUP / RESET VIEW
+    // =========================================================================
+    function renderSettingsView() {
+      const currentUser = getCurrentUsername();
+      return `
+        <div class="max-w-2xl space-y-5">
+          <!-- Account & Password Change Card -->
+          <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-4">
+            <div class="flex items-center justify-between gap-3">
+              <div>
+                <h3 class="font-bold text-slate-900">Hesab və Təhlükəsizlik</h3>
+                <p class="text-xs text-slate-500 mt-0.5">Hazırkı istifadəçi: <strong class="text-brand-700">${escapeHtml(currentUser)}</strong></p>
+              </div>
+              <button onclick="logout()" class="px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 text-xs font-bold transition flex items-center gap-1.5">
+                <i class="fa-solid fa-right-from-bracket"></i><span>Çıxış et</span>
+              </button>
+            </div>
+
+            <form id="change-cred-form" onsubmit="handleChangeCredentials(event)" class="space-y-3 pt-3 border-t border-slate-100">
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Yeni istifadəçi adı</label>
+                  <input type="text" id="cc-new-username" required minlength="3" value="${escapeHtml(currentUser)}" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Hazırkı parol *</label>
+                  <input type="password" id="cc-current-pass" required placeholder="••••••" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                </div>
+              </div>
+              <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Yeni parol (istəyə bağlı)</label>
+                  <input type="password" id="cc-new-pass" minlength="4" placeholder="Dəyişmək üçün yazın" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                </div>
+                <div>
+                  <label class="block text-xs font-semibold text-slate-600 mb-1">Yeni parol təkrar</label>
+                  <input type="password" id="cc-new-pass-confirm" minlength="4" placeholder="Təkrar yazın" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                </div>
+              </div>
+              <div class="flex justify-end pt-1">
+                <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition flex items-center gap-2">
+                  <i class="fa-solid fa-key"></i><span>İstifadəçi adı / parolu yenilə</span>
+                </button>
+              </div>
+            </form>
+          </div>
+
+          <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-4">
+            <h3 class="font-bold text-slate-900">Ehtiyat Nüsxə (JSON Backup)</h3>
+            <p class="text-sm text-slate-500">Bütün evlər, kommunal xidmətlər, kirayəçilər və ödəniş tarixçələri brauzerinizin lokal yaddaşında saxlanılır. Məlumatlarınızı təhlükəsizlik üçün JSON faylı kimi endirə və ya geri yükləyə bilərsiniz.</p>
+            <div class="flex flex-wrap gap-3">
+              <button onclick="exportJSONBackup()" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition flex items-center gap-2">
+                <i class="fa-solid fa-download"></i><span>JSON Nüsxəni Endir</span>
+              </button>
+              <label class="px-4 py-2.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-800 text-sm font-semibold transition cursor-pointer flex items-center gap-2">
+                <i class="fa-solid fa-upload"></i><span>JSON Nüsxədən Geri Yüklə</span>
+                <input type="file" accept="application/json" onchange="importJSONBackup(event)" class="hidden" />
+              </label>
+            </div>
+          </div>
+
+          <div class="bg-white rounded-2xl p-6 border border-red-200/80 shadow-xs space-y-4">
+            <h3 class="font-bold text-red-700">Məlumatları Sıfırla</h3>
+            <p class="text-sm text-slate-600">Bütün mövcud məlumatları silib, proqramı ilkin nümunə məlumatları ilə yenidən başlada bilərsiniz.</p>
+            <button onclick="resetAllData()" class="px-4 py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-sm font-semibold transition flex items-center gap-2">
+              <i class="fa-solid fa-trash-can"></i><span>Bütün məlumatları sıfırla</span>
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    function exportJSONBackup() {
+      const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `ev-idareetme-backup-${getTodayISO()}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Ehtiyat nüsxə (JSON) endirildi!');
+    }
+
+    function importJSONBackup(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (!parsed.houses || !Array.isArray(parsed.houses)) throw new Error('Yanlış fayl strukturu');
+          db = parsed;
+          saveDB();
+          showToast('Məlumatlar uğurla bərpa edildi!');
+          navigate('dashboard');
+        } catch (err) {
+          showToast('JSON faylı oxuna bilmədi!', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    function resetAllData() {
+      confirmAction(
+        'Məlumatları sıfırla',
+        'Bütün əlavə etdiyiniz evlər, kirayəçilər və ödəniş tarixçələri silinəcək və nümunə məlumatlar bərpa ediləcək. Davam etmək istəyirsiniz?',
+        () => {
+          db = createSeedData();
+          saveDB();
+          showToast('Məlumatlar sıfırlandı.');
+          navigate('dashboard');
+        },
+        'Bəli, sıfırla'
+      );
+    }
+
+    // =========================================================================
+    // MODALS: CRUD FOR HOUSES, UTILITIES, PAYMENTS, TENANTS
+    // =========================================================================
+    function openHouseModal(houseId = null) {
+      const h = houseId ? getHouse(houseId) : null;
+      openModal(h ? 'Evi redaktə et' : 'Yeni ev əlavə et', `
+        <form id="house-form" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Evin adı *</label>
+            <input type="text" id="hf-name" required value="${h ? escapeHtml(h.name) : ''}" placeholder="Məs: Mənim evim" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Evin növü</label>
+            <select id="hf-type" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-brand-500">
+              ${HOUSE_TYPES.map(t => `<option value="${t.value}" ${h && h.type === t.value ? 'selected' : ''}>${t.label}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Ünvan (istəyə bağlı)</label>
+            <input type="text" id="hf-address" value="${h ? escapeHtml(h.address || '') : ''}" placeholder="Şəhər, rayon, küçə" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Qeyd (istəyə bağlı)</label>
+            <textarea id="hf-note" rows="2" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">${h ? escapeHtml(h.note || '') : ''}</textarea>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Ləğv et</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold">${h ? 'Yadda saxla' : 'Əlavə et'}</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('house-form').onsubmit = e => {
+        e.preventDefault();
+        const name = document.getElementById('hf-name').value.trim();
+        const type = document.getElementById('hf-type').value;
+        const address = document.getElementById('hf-address').value.trim();
+        const note = document.getElementById('hf-note').value.trim();
+        if (!name) return;
+
+        if (h) {
+          h.name = name; h.type = type; h.address = address; h.note = note;
+          showToast('Ev məlumatları yeniləndi!');
+        } else {
+          const newId = uid('h');
+          db.houses.push({ id: newId, name, type, address, note });
+          DEFAULT_UTILITIES.forEach(uName => {
+            db.utilities.push({ id: uid('u'), houseId: newId, name: uName, active: true });
+          });
+          showToast('Yeni ev əlavə edildi!');
+        }
+        saveDB();
+        closeModal();
+        render();
+      };
+    }
+
+    function deleteHouse(houseId) {
+      const h = getHouse(houseId);
+      if (!h) return;
+      confirmAction(
+        'Evi silmək istəyirsiniz?',
+        `<strong>${escapeHtml(h.name)}</strong> və bu evə aid bütün kommunal ödənişlər, kirayəçilər və ödəniş tarixçələri birdəfəlik silinəcək.`,
+        () => {
+          db.houses = db.houses.filter(x => x.id !== houseId);
+          db.utilities = db.utilities.filter(x => x.houseId !== houseId);
+          db.utilityPayments = db.utilityPayments.filter(x => x.houseId !== houseId);
+          db.tenants = db.tenants.filter(x => x.houseId !== houseId);
+          db.rentalPayments = db.rentalPayments.filter(x => x.houseId !== houseId);
+          saveDB();
+          showToast('Ev silindi.');
+          navigate('dashboard');
+        }
+      );
+    }
+
+    function openUtilityModal(houseId, utilityId = null) {
+      const u = utilityId ? db.utilities.find(x => x.id === utilityId) : null;
+      openModal(u ? 'Xidməti redaktə et' : 'Yeni kommunal xidmət', `
+        <form id="utility-form" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Xidmətin adı *</label>
+            <input type="text" id="uf-name" required value="${u ? escapeHtml(u.name) : ''}" placeholder="Məs: Lift haqqı, Zibil pulu" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <label class="flex items-center gap-2.5 cursor-pointer select-none">
+            <input type="checkbox" id="uf-active" ${!u || u.active ? 'checked' : ''} class="w-4 h-4 rounded text-brand-600 focus:ring-brand-500" />
+            <span class="text-sm font-medium text-slate-700">Bu xidmət bu ev üçün aktivdir</span>
+          </label>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Ləğv et</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold">${u ? 'Yadda saxla' : 'Əlavə et'}</button>
+          </div>
+        </form>
+      `, 'sm:max-w-md');
+
+      document.getElementById('utility-form').onsubmit = e => {
+        e.preventDefault();
+        const name = document.getElementById('uf-name').value.trim();
+        const active = document.getElementById('uf-active').checked;
+        if (!name) return;
+        if (u) {
+          u.name = name; u.active = active;
+          showToast('Xidmət yeniləndi!');
+        } else {
+          db.utilities.push({ id: uid('u'), houseId, name, active });
+          showToast('Yeni xidmət əlavə edildi!');
+        }
+        saveDB();
+        closeModal();
+        render();
+      };
+    }
+
+    function openUtilityPaymentModal(houseId, utilityId, paymentId = null) {
+      const u = db.utilities.find(x => x.id === utilityId);
+      const p = paymentId ? db.utilityPayments.find(x => x.id === paymentId) : null;
+      openModal(p ? 'Ödənişi redaktə et' : `${escapeHtml(u?.name || '')} — Ödəniş əlavə et`, `
+        <form id="up-form" class="space-y-4">
+          <div class="p-3 rounded-xl bg-indigo-50 text-indigo-800 text-xs">
+            <i class="fa-solid fa-circle-info mr-1"></i>Ödəniş hansı tarixdə qeydiyyata alınıbsa, həmin təqvim ayına aid edilir.
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Məbləğ (AZN) *</label>
+              <input type="number" step="0.01" min="0.01" id="upf-amount" required value="${p ? p.amount : ''}" placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Ödəniş tarixi *</label>
+              <input type="date" id="upf-date" required value="${p ? p.date : getTodayISO()}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Əlavə qeyd (istəyə bağlı)</label>
+            <input type="text" id="upf-note" value="${p ? escapeHtml(p.note || '') : ''}" placeholder="Məs: Sayğac göstəricisi və s." class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Qəbz şəkli və ya PDF (istəyə bağlı)</label>
+            <input type="file" id="upf-file" accept="image/*,application/pdf" class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-700 hover:file:bg-slate-200" />
+            ${p && p.receiptName ? `<p class="text-xs text-emerald-600 mt-1">Mövcud qəbz: ${escapeHtml(p.receiptName)}</p>` : ''}
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Ləğv et</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold">${p ? 'Yadda saxla' : 'Ödənişi qeyd et'}</button>
+          </div>
+        </form>
+      `, 'sm:max-w-md');
+
+      document.getElementById('up-form').onsubmit = e => {
+        e.preventDefault();
+        const amount = parseFloat(document.getElementById('upf-amount').value);
+        const date = document.getElementById('upf-date').value;
+        const note = document.getElementById('upf-note').value.trim();
+        const fileInput = document.getElementById('upf-file');
+
+        const finalize = (receiptName, receiptData) => {
+          if (p) {
+            p.amount = amount; p.date = date; p.note = note;
+            if (receiptName) { p.receiptName = receiptName; p.receiptData = receiptData; }
+            showToast('Ödəniş yeniləndi!');
+          } else {
+            db.utilityPayments.push({ id: uid('up'), houseId, utilityId, amount, date, note, receiptName: receiptName || '', receiptData: receiptData || '' });
+            showToast('Ödəniş uğurla qeydə alındı!');
+          }
+          saveDB();
+          closeModal();
+          render();
+        };
+
+        if (fileInput.files && fileInput.files[0]) {
+          const f = fileInput.files[0];
+          const reader = new FileReader();
+          reader.onload = () => finalize(f.name, reader.result);
+          reader.readAsDataURL(f);
+        } else {
+          finalize('', '');
+        }
+      };
+    }
+
+    function openUtilityHistoryModal(utilityId) {
+      const u = db.utilities.find(x => x.id === utilityId);
+      const list = db.utilityPayments.filter(p => p.utilityId === utilityId).sort((a, b) => b.date.localeCompare(a.date));
+      const total = list.reduce((s, p) => s + Number(p.amount || 0), 0);
+      openModal(`${escapeHtml(u?.name || '')} — Ödəniş Tarixçəsi`, `
+        <div class="space-y-4">
+          <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 border border-slate-200/70">
+            <span class="text-xs font-medium text-slate-500">Ümumi ödənilən (${list.length} qeyd)</span>
+            <span class="text-base font-bold text-slate-900">${formatMoney(total)}</span>
+          </div>
+          ${list.length === 0 ? `<p class="text-sm text-center text-slate-400 py-6">Bu xidmət üzrə hələ ödəniş qeydi yoxdur.</p>` : `
+            <div class="divide-y divide-slate-100">
+              ${list.map(p => `
+                <div class="py-3 flex items-center justify-between gap-3">
+                  <div class="min-w-0">
+                    <p class="text-sm font-bold text-slate-900">${formatDateAZ(p.date)} <span class="text-emerald-700 ml-2">${formatMoney(p.amount)}</span></p>
+                    <p class="text-xs text-slate-500 truncate">${escapeHtml(p.note || 'Qeyd yoxdur')}</p>
+                    ${p.receiptName ? `<button onclick="previewReceipt('${escapeHtml(p.receiptName)}', '${p.receiptData || ''}')" class="text-[11px] text-indigo-600 hover:underline mt-0.5"><i class="fa-solid fa-paperclip mr-1"></i>${escapeHtml(p.receiptName)}</button>` : ''}
+                  </div>
+                  <div class="flex items-center gap-1 shrink-0">
+                    <button onclick="openUtilityPaymentModal('${p.houseId}', '${p.utilityId}', '${p.id}')" class="p-2 text-slate-500 hover:text-indigo-600"><i class="fa-solid fa-pen"></i></button>
+                    <button onclick="deleteUtilityPayment('${p.id}')" class="p-2 text-slate-500 hover:text-red-600"><i class="fa-solid fa-trash"></i></button>
+                  </div>
+                </div>
+              `).join('')}
+            </div>
+          `}
+        </div>
+      `);
+    }
+
+    function deleteUtilityPayment(paymentId) {
+      confirmAction(
+        'Ödənişi sil',
+        'Bu kommunal ödəniş qeydi tarixçədən silinəcək. Davam edilsin?',
+        () => {
+          db.utilityPayments = db.utilityPayments.filter(x => x.id !== paymentId);
+          saveDB();
+          showToast('Ödəniş silindi.');
+          render();
+        }
+      );
+    }
+
+    function openTenantModal(houseId, isNewReplacement = false, tenantId = null) {
+      const t = tenantId ? db.tenants.find(x => x.id === tenantId) : null;
+      openModal(t ? 'Kirayəçi məlumatlarını redaktə et' : 'Yeni kirayəçi təyin et', `
+        <form id="tenant-form" class="space-y-3.5">
+          ${isNewReplacement && getActiveTenant(houseId) ? `
+            <div class="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs">
+              <i class="fa-solid fa-archive mr-1"></i>Əvvəlki kirayəçinin məlumatları və ödəniş tarixçəsi silinməyəcək, arxivə köçürüləcək.
+            </div>
+          ` : ''}
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Adı və soyadı *</label>
+            <input type="text" id="tf-name" required value="${t ? escapeHtml(t.fullName) : ''}" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Telefon</label>
+              <input type="text" id="tf-phone" value="${t ? escapeHtml(t.phone || '') : ''}" placeholder="050 xxx xx xx" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Şəxsiyyət vəsiqəsi</label>
+              <input type="text" id="tf-id" value="${t ? escapeHtml(t.idCard || '') : ''}" placeholder="AZE ..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Başlama tarixi *</label>
+              <input type="date" id="tf-start" required value="${t ? t.startDate : getTodayISO()}" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Aylıq kirayə (AZN) *</label>
+              <input type="number" step="0.01" min="0" id="tf-rent" required value="${t ? t.monthlyRent : ''}" placeholder="600" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Müqavilə məlumatları</label>
+            <input type="text" id="tf-contract" value="${t ? escapeHtml(t.contractInfo || '') : ''}" placeholder="Məs: Müqavilə #05/2026" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Əlavə qeydlər</label>
+            <textarea id="tf-notes" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">${t ? escapeHtml(t.notes || '') : ''}</textarea>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Ləğv et</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold">Yadda saxla</button>
+          </div>
+        </form>
+      `);
+      document.getElementById('tenant-form').onsubmit = e => {
+        e.preventDefault();
+        const data = {
+          fullName: document.getElementById('tf-name').value.trim(),
+          phone: document.getElementById('tf-phone').value.trim(),
+          idCard: document.getElementById('tf-id').value.trim(),
+          startDate: document.getElementById('tf-start').value,
+          monthlyRent: parseFloat(document.getElementById('tf-rent').value) || 0,
+          contractInfo: document.getElementById('tf-contract').value.trim(),
+          notes: document.getElementById('tf-notes').value.trim()
+        };
+        if (t) {
+          Object.assign(t, data);
+          showToast('Kirayəçi məlumatları yeniləndi!');
+        } else {
+          // Archive existing active tenant
+          const old = getActiveTenant(houseId);
+          if (old) { old.isActive = false; old.endDate = getTodayISO(); }
+          db.tenants.push({ id: uid('t'), houseId, ...data, endDate: '', isActive: true });
+          const curKey = `${houseId}_${monthKey(uiState.selectedYear, uiState.selectedMonth)}`;
+          db.rentalMonthlyTerms[curKey] = data.monthlyRent;
+          showToast('Yeni kirayəçi təyin edildi!');
+        }
+        saveDB();
+        closeModal();
+        render();
+      };
+    }
+
+    function openChangeMonthlyRentModal(houseId) {
+      const current = getExpectedRentForMonth(houseId, uiState.selectedYear, uiState.selectedMonth);
+      const label = `${MONTHS_AZ[uiState.selectedMonth]} ${uiState.selectedYear}`;
+      openModal(`Aylıq kirayə məbləği (${label})`, `
+        <form id="rent-term-form" class="space-y-4">
+          <p class="text-xs text-slate-500">Bu dəyişiklik yalnız seçilmiş ay (${label}) üçün tətbiq ediləcək və əvvəlki ayların hesablamalarını dəyişməyəcək.</p>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Aylıq kirayə məbləği (AZN)</label>
+            <input type="number" step="0.01" min="0" id="rtf-amount" required value="${current}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div class="flex justify-end gap-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Ləğv et</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold">Yadda saxla</button>
+          </div>
+        </form>
+      `, 'sm:max-w-sm');
+      document.getElementById('rent-term-form').onsubmit = e => {
+        e.preventDefault();
+        const val = parseFloat(document.getElementById('rtf-amount').value) || 0;
+        if (!db.rentalMonthlyTerms) db.rentalMonthlyTerms = {};
+        db.rentalMonthlyTerms[`${houseId}_${monthKey(uiState.selectedYear, uiState.selectedMonth)}`] = val;
+        saveDB();
+        closeModal();
+        showToast('Seçilmiş ayın kirayə məbləği yeniləndi!');
+        render();
+      };
+    }
+
+    function openRentalPaymentModal(houseId, paymentId = null) {
+      const p = paymentId ? db.rentalPayments.find(x => x.id === paymentId) : null;
+      const tenant = getActiveTenant(houseId);
+      openModal(p ? 'Kirayə ödənişini redaktə et' : 'Kirayə ödənişi qəbul et', `
+        <form id="rp-form" class="space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Alınan məbləğ (AZN) *</label>
+              <input type="number" step="0.01" min="0.01" id="rpf-amount" required value="${p ? p.amount : ''}" placeholder="200" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Tarix *</label>
+              <input type="date" id="rpf-date" required value="${p ? p.date : getTodayISO()}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Qeyd (istəyə bağlı)</label>
+            <input type="text" id="rpf-note" value="${p ? escapeHtml(p.note || '') : ''}" placeholder="Məs: 1-ci hissə (nağd)" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Qəbz / sənəd (istəyə bağlı)</label>
+            <input type="file" id="rpf-file" accept="image/*,application/pdf" class="w-full text-xs text-slate-500 file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-100 file:text-slate-700" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Ləğv et</button>
+            <button type="submit" class="px-5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">${p ? 'Yadda saxla' : 'Qeyd et'}</button>
+          </div>
+        </form>
+      `, 'sm:max-w-md');
+
+      document.getElementById('rp-form').onsubmit = e => {
+        e.preventDefault();
+        const amount = parseFloat(document.getElementById('rpf-amount').value);
+        const date = document.getElementById('rpf-date').value;
+        const note = document.getElementById('rpf-note').value.trim();
+        const fileInput = document.getElementById('rpf-file');
+
+        const finalize = (receiptName, receiptData) => {
+          if (p) {
+            p.amount = amount; p.date = date; p.note = note;
+            if (receiptName) { p.receiptName = receiptName; p.receiptData = receiptData; }
+            showToast('Kirayə ödənişi yeniləndi!');
+          } else {
+            db.rentalPayments.push({
+              id: uid('rp'), houseId, tenantId: tenant ? tenant.id : '',
+              amount, date, note, receiptName: receiptName || '', receiptData: receiptData || ''
+            });
+            showToast('Kirayə ödənişi qeydə alındı!');
+          }
+          saveDB();
+          closeModal();
+          render();
+        };
+
+        if (fileInput.files && fileInput.files[0]) {
+          const f = fileInput.files[0];
+          const reader = new FileReader();
+          reader.onload = () => finalize(f.name, reader.result);
+          reader.readAsDataURL(f);
+        } else {
+          finalize('', '');
+        }
+      };
+    }
+
+    function deleteRentalPayment(paymentId) {
+      confirmAction(
+        'Kirayə ödənişini sil',
+        'Bu kirayə ödəniş qeydi silinəcək. Davam edilsin?',
+        () => {
+          db.rentalPayments = db.rentalPayments.filter(x => x.id !== paymentId);
+          saveDB();
+          showToast('Kirayə ödənişi silindi.');
+          render();
+        }
+      );
+    }
+
+    function previewReceipt(name, dataUrl) {
+      if (!dataUrl) {
+        showToast(`Fayl: ${name} (önizləmə yoxdur)`, 'info');
+        return;
+      }
+      const isImg = dataUrl.startsWith('data:image');
+      openModal(`Qəbz: ${name}`, `
+        <div class="text-center">
+          ${isImg ? `<img src="${dataUrl}" alt="${escapeHtml(name)}" class="max-h-[65vh] mx-auto rounded-xl border border-slate-200" />` : `<a href="${dataUrl}" download="${escapeHtml(name)}" class="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-brand-600 text-white text-sm font-semibold"><i class="fa-solid fa-download"></i>PDF Faylını Endir</a>`}
+        </div>
+      `);
+    }
+
+    // =========================================================================
+    // INIT
+    // =========================================================================
+    // AUTHENTICATION (LOGIN / REGISTER / HASH / LOGOUT)
+    // =========================================================================
+    async function hashPassword(password) {
+      try {
+        if (window.crypto && crypto.subtle) {
+          const enc = new TextEncoder().encode(password + '_ev_pwa_salt_2026');
+          const buf = await crypto.subtle.digest('SHA-256', enc);
+          return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+        }
+      } catch (e) {
+        console.warn('Web Crypto fallback istifadə edilir');
+      }
+      // Simple deterministic fallback hash if crypto.subtle is unavailable
+      let h = 5381;
+      const str = password + '_ev_pwa_salt_2026';
+      for (let i = 0; i < str.length; i++) {
+        h = ((h << 5) + h) + str.charCodeAt(i);
+      }
+      return 'fb_' + (h >>> 0).toString(16);
+    }
+
+    async function getAuthUsers() {
+      try {
+        const raw = localStorage.getItem(AUTH_USERS_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      } catch (e) {}
+      const defaultHash = await hashPassword('123456');
+      const defaults = [{ username: 'admin', passwordHash: defaultHash }];
+      localStorage.setItem(AUTH_USERS_KEY, JSON.stringify(defaults));
+      return defaults;
+    }
+
+    function saveAuthUsers(users) {
+      localStorage.setItem(AUTH_USERS_KEY, JSON.stringify(users));
+    }
+
+    function getCurrentUsername() {
+      return localStorage.getItem(AUTH_SESSION_KEY) || sessionStorage.getItem(AUTH_SESSION_KEY) || 'admin';
+    }
+
+    function isLoggedIn() {
+      return Boolean(localStorage.getItem(AUTH_SESSION_KEY) || sessionStorage.getItem(AUTH_SESSION_KEY));
+    }
+
+    function setSession(username, remember) {
+      localStorage.removeItem(AUTH_SESSION_KEY);
+      sessionStorage.removeItem(AUTH_SESSION_KEY);
+      if (remember) {
+        localStorage.setItem(AUTH_SESSION_KEY, username);
+      } else {
+        sessionStorage.setItem(AUTH_SESSION_KEY, username);
+      }
+      const el = document.getElementById('sidebar-username');
+      if (el) el.textContent = username;
+    }
+
+    function showAuthScreen() {
+      document.getElementById('auth-screen').classList.remove('hidden');
+      document.getElementById('auth-error').classList.add('hidden');
+      document.getElementById('reg-error').classList.add('hidden');
+      document.getElementById('login-password').value = '';
+    }
+
+    function hideAuthScreen() {
+      document.getElementById('auth-screen').classList.add('hidden');
+      const el = document.getElementById('sidebar-username');
+      if (el) el.textContent = getCurrentUsername();
+    }
+
+    function switchAuthTab(tab) {
+      const loginForm = document.getElementById('login-form');
+      const regForm = document.getElementById('register-form');
+      const tLogin = document.getElementById('auth-tab-login');
+      const tReg = document.getElementById('auth-tab-register');
+      if (tab === 'login') {
+        loginForm.classList.remove('hidden');
+        regForm.classList.add('hidden');
+        tLogin.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-white text-brand-900 shadow-xs transition';
+        tReg.className = 'flex-1 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 transition';
+      } else {
+        loginForm.classList.add('hidden');
+        regForm.classList.remove('hidden');
+        tReg.className = 'flex-1 py-2 rounded-xl text-xs font-bold bg-white text-brand-900 shadow-xs transition';
+        tLogin.className = 'flex-1 py-2 rounded-xl text-xs font-semibold text-slate-500 hover:text-slate-800 transition';
+      }
+    }
+
+    function togglePasswordVisibility(inputId, btn) {
+      const input = document.getElementById(inputId);
+      const icon = btn.querySelector('i');
+      if (input.type === 'password') {
+        input.type = 'text';
+        icon.className = 'fa-solid fa-eye-slash text-sm';
+      } else {
+        input.type = 'password';
+        icon.className = 'fa-solid fa-eye text-sm';
+      }
+    }
+
+    function showAuthError(elId, textId, msg) {
+      document.getElementById(textId).textContent = msg;
+      document.getElementById(elId).classList.remove('hidden');
+    }
+
+    function logout() {
+      localStorage.removeItem(AUTH_SESSION_KEY);
+      sessionStorage.removeItem(AUTH_SESSION_KEY);
+      showAuthScreen();
+      showToast('Sistemdən çıxış edildi.', 'info');
+    }
+
+    async function handleChangeCredentials(event) {
+      event.preventDefault();
+      const currentUsername = getCurrentUsername();
+      const newUsername = document.getElementById('cc-new-username').value.trim();
+      const currentPass = document.getElementById('cc-current-pass').value;
+      const newPass = document.getElementById('cc-new-pass').value;
+      const newPassConfirm = document.getElementById('cc-new-pass-confirm').value;
+
+      const users = await getAuthUsers();
+      const userObj = users.find(u => u.username.toLowerCase() === currentUsername.toLowerCase());
+      if (!userObj) {
+        showToast('İstifadəçi tapılmadı!', 'error');
+        return;
+      }
+
+      const currentHash = await hashPassword(currentPass);
+      if (currentHash !== userObj.passwordHash) {
+        showToast('Hazırkı parol yanlışdır!', 'error');
+        return;
+      }
+
+      if (newPass || newPassConfirm) {
+        if (newPass !== newPassConfirm) {
+          showToast('Yeni parollar uyğun gəlmir!', 'error');
+          return;
+        }
+        userObj.passwordHash = await hashPassword(newPass);
+      }
+
+      const duplicate = users.find(u => u !== userObj && u.username.toLowerCase() === newUsername.toLowerCase());
+      if (duplicate) {
+        showToast('Bu istifadəçi adı artıq mövcuddur!', 'error');
+        return;
+      }
+
+      userObj.username = newUsername;
+      saveAuthUsers(users);
+      const remembered = Boolean(localStorage.getItem(AUTH_SESSION_KEY));
+      setSession(newUsername, remembered);
+      showToast('İstifadəçi adı və parol yeniləndi!');
+      render();
+    }
+
+    // =========================================================================
+    // INIT
+    // =========================================================================
+    window.addEventListener('DOMContentLoaded', async () => {
+      // Ensure default admin account exists
+      await getAuthUsers();
+
+      // Bind Login Form
+      document.getElementById('login-form').addEventListener('submit', async e => {
+        e.preventDefault();
+        const username = document.getElementById('login-username').value.trim();
+        const password = document.getElementById('login-password').value;
+        const remember = document.getElementById('login-remember').checked;
+
+        const users = await getAuthUsers();
+        const found = users.find(u => u.username.toLowerCase() === username.toLowerCase());
+        const hash = await hashPassword(password);
+
+        if (!found || found.passwordHash !== hash) {
+          showAuthError('auth-error', 'auth-error-text', 'İstifadəçi adı və ya parol yanlışdır!');
+          return;
+        }
+
+        document.getElementById('auth-error').classList.add('hidden');
+        setSession(found.username, remember);
+        hideAuthScreen();
+        showToast(`Xoş gəldiniz, ${found.username}!`);
+      });
+
+      // Bind Register Form
+      document.getElementById('register-form').addEventListener('submit', async e => {
+        e.preventDefault();
+        const username = document.getElementById('reg-username').value.trim();
+        const password = document.getElementById('reg-password').value;
+        const confirm = document.getElementById('reg-password-confirm').value;
+
+        if (password !== confirm) {
+          showAuthError('reg-error', 'reg-error-text', 'Parollar bir-biri ilə uyğun gəlmir!');
+          return;
+        }
+
+        const users = await getAuthUsers();
+        if (users.some(u => u.username.toLowerCase() === username.toLowerCase())) {
+          showAuthError('reg-error', 'reg-error-text', 'Bu istifadəçi adı artıq mövcuddur!');
+          return;
+        }
+
+        const passwordHash = await hashPassword(password);
+        users.push({ username, passwordHash });
+        saveAuthUsers(users);
+        document.getElementById('reg-error').classList.add('hidden');
+        setSession(username, true);
+        hideAuthScreen();
+        showToast(`Qeydiyyat tamamlandı! Xoş gəldiniz, ${username}!`);
+      });
+
+      initMonthYearPickers();
+      updateNetworkStatus();
+      navigate('dashboard');
+
+      if (isLoggedIn()) {
+        hideAuthScreen();
+      } else {
+        showAuthScreen();
+      }
+    });
+  </script>
+</body>
+</html>
