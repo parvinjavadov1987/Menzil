@@ -139,11 +139,12 @@
           <span>Sistemə daxil ol</span>
         </button>
 
+        <!-- Default credentials hint -->
         <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-100 text-center">
           <p class="text-[11px] font-semibold text-indigo-800">Supabase hesabı ilə giriş:</p>
           <p class="text-xs text-indigo-700 mt-0.5">
             İstifadəçi: <strong class="font-mono bg-white px-1.5 py-0.5 rounded border border-indigo-200">admin</strong>
-             · 
+            &nbsp;·&nbsp;
             Parol: <strong class="font-mono bg-white px-1.5 py-0.5 rounded border border-indigo-200">Supabase parolunuz</strong>
           </p>
         </div>
@@ -235,7 +236,7 @@
   </aside>
 
   <!-- Main Content Area -->
-  <div id="main-content" class="flex-1 md:ml-64 flex flex-col min-h-screen pb-24 md:pb-8">
+  <div id="main-content" class="flex-1 md:ml-64 flex flex-col min-h-screen pb-20 md:pb-8">
     
     <!-- Top Header Bar -->
     <header id="top-header" class="sticky top-0 z-20 bg-white/90 backdrop-blur border-b border-slate-200 px-4 md:px-8 py-3 flex items-center justify-between gap-3">
@@ -249,14 +250,9 @@
         </div>
       </div>
 
-      <div class="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+      <div class="flex items-center gap-2 sm:gap-3 shrink-0">
         <!-- Mobile Online/Offline Badge -->
         <span id="mobile-sync-dot" title="Status" class="md:hidden w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
-
-        <!-- Manual Sync Button (⟳) -->
-        <button id="header-sync-btn" onclick="manualCloudSync()" title="Supabase ilə sinxronizasiya et" class="w-9 h-9 rounded-xl bg-slate-100 hover:bg-indigo-50 text-slate-700 hover:text-brand-600 border border-slate-200 flex items-center justify-center transition active:scale-95">
-          <i id="header-sync-icon" class="fa-solid fa-rotate text-sm"></i>
-        </button>
 
         <!-- Month / Year Picker -->
         <div class="flex items-center bg-slate-100 rounded-xl p-1 border border-slate-200">
@@ -271,13 +267,13 @@
         </div>
 
         <!-- Primary Action Button -->
-        <button onclick="openHouseModal()" class="bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold px-3 sm:px-4 py-2 rounded-xl shadow-sm transition active:scale-95 flex items-center gap-2">
+        <button onclick="openHouseModal()" class="bg-brand-600 hover:bg-brand-700 text-white text-xs sm:text-sm font-semibold px-3 sm:px-4 py-2 rounded-xl shadow-sm transition flex items-center gap-2">
           <i class="fa-solid fa-plus"></i>
           <span class="hidden sm:inline">Yeni ev</span>
         </button>
 
         <!-- Mobile Logout Button -->
-        <button onclick="logout()" title="Çıxış et" class="md:hidden w-9 h-9 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 flex items-center justify-center transition active:scale-95">
+        <button onclick="logout()" title="Çıxış et" class="md:hidden w-9 h-9 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 flex items-center justify-center transition">
           <i class="fa-solid fa-right-from-bracket text-sm"></i>
         </button>
       </div>
@@ -287,22 +283,22 @@
     <main id="app-view" class="flex-1 p-4 md:p-8 max-w-7xl w-full mx-auto fade-in"></main>
   </div>
 
-  <!-- Floating Glass Mobile Bottom Navigation -->
-  <nav id="mobile-nav" class="md:hidden fixed bottom-3 inset-x-3 rounded-2xl bg-white/95 backdrop-blur-md shadow-xl border border-slate-200/80 z-30 flex items-center justify-around py-1.5 px-2">
-    <button onclick="navigate('dashboard')" data-nav="dashboard" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-3.5 rounded-xl bg-brand-600 text-white shadow-md transition active:scale-95">
-      <i class="fa-solid fa-house text-[17px]"></i>
+  <!-- Mobile Bottom Navigation -->
+  <nav id="mobile-nav" class="md:hidden fixed bottom-0 inset-x-0 bg-white border-t border-slate-200 z-30 flex items-center justify-around py-1.5 px-2 shadow-[0_-4px_12px_rgba(0,0,0,0.04)]">
+    <button onclick="navigate('dashboard')" data-nav="dashboard" class="mobile-nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-brand-600">
+      <i class="fa-solid fa-house text-lg"></i>
       <span class="text-[10px] font-semibold mt-0.5">Evlər</span>
     </button>
-    <button onclick="navigate('search')" data-nav="search" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-3.5 rounded-xl text-slate-600 hover:bg-slate-100 transition active:scale-95">
-      <i class="fa-solid fa-magnifying-glass text-[17px]"></i>
+    <button onclick="navigate('search')" data-nav="search" class="mobile-nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-slate-500">
+      <i class="fa-solid fa-magnifying-glass text-lg"></i>
       <span class="text-[10px] font-semibold mt-0.5">Axtarış</span>
     </button>
-    <button onclick="navigate('reports')" data-nav="reports" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-3.5 rounded-xl text-slate-600 hover:bg-slate-100 transition active:scale-95">
-      <i class="fa-solid fa-chart-pie text-[17px]"></i>
+    <button onclick="navigate('reports')" data-nav="reports" class="mobile-nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-slate-500">
+      <i class="fa-solid fa-chart-pie text-lg"></i>
       <span class="text-[10px] font-semibold mt-0.5">Hesabat</span>
     </button>
-    <button onclick="navigate('settings')" data-nav="settings" class="mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-3.5 rounded-xl text-slate-600 hover:bg-slate-100 transition active:scale-95">
-      <i class="fa-solid fa-gear text-[17px]"></i>
+    <button onclick="navigate('settings')" data-nav="settings" class="mobile-nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-slate-500">
+      <i class="fa-solid fa-gear text-lg"></i>
       <span class="text-[10px] font-semibold mt-0.5">Nüsxə</span>
     </button>
   </nav>
@@ -330,7 +326,6 @@
     // =========================================================================
     const STORAGE_KEY = 'ev_idareetme_pwa_v1';
     const AUTH_SESSION_KEY = 'ev_idareetme_auth_session_v1';
-    const DEFAULT_METER_DEBT = 645;
     const MONTHS_AZ = [
       'Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'İyun',
       'İyul', 'Avqust', 'Sentyabr', 'Oktyabr', 'Noyabr', 'Dekabr'
@@ -386,11 +381,11 @@
     function escapeHtml(str) {
       if (str === null || str === undefined) return '';
       return String(str)
-        .replace(/&/g, '&')
-        .replace(/</g, '<')
-        .replace(/>/g, '>')
-        .replace(/"/g, '"')
-        .replace(/'/g, ''');
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
     }
 
     // =========================================================================
@@ -415,23 +410,6 @@
     };
 
     let charts = { utilityMonthly: null, utilityByHouse: null, rentalMonthly: null };
-
-    function normalizeDB(data) {
-      const normalized = Object.assign({
-        houses: [],
-        utilities: [],
-        utilityPayments: [],
-        tenants: [],
-        rentalMonthlyTerms: {},
-        rentalPayments: [],
-        electricityMeter: {}
-      }, data || {});
-
-      if (!normalized.electricityMeter || typeof normalized.electricityMeter !== 'object') {
-        normalized.electricityMeter = {};
-      }
-      return normalized;
-    }
 
     function createSeedData() {
       const y = todayParts.year;
@@ -516,15 +494,7 @@
         { id: 'rp4', houseId: h3, tenantId: 't_old_1', amount: 550, date: `${y}-05-05`, note: 'May ayı kirayəsi', receiptName: '', receiptData: '' }
       ];
 
-      const electricityMeter = {
-        [h3]: {
-          initialDebt: DEFAULT_METER_DEBT,
-          remainingDebt: DEFAULT_METER_DEBT,
-          history: []
-        }
-      };
-
-      return { houses, utilities, utilityPayments, tenants, rentalMonthlyTerms, rentalPayments, electricityMeter };
+      return { houses, utilities, utilityPayments, tenants, rentalMonthlyTerms, rentalPayments };
     }
 
     let db = loadDB();
@@ -534,27 +504,22 @@
         const raw = localStorage.getItem(STORAGE_KEY);
         if (raw) {
           const parsed = JSON.parse(raw);
-          if (parsed && Array.isArray(parsed.houses)) return normalizeDB(parsed);
+          if (parsed && Array.isArray(parsed.houses)) return parsed;
         }
       } catch (e) {
         console.error('localStorage oxunma xətası:', e);
       }
       const seed = createSeedData();
-      saveDB(seed, false);
+      saveDB(seed);
       return seed;
     }
 
     let cloudUser = null;
     let cloudSyncTimer = null;
     let cloudReady = false;
-    let realtimeChannel = null;
-    let lastLocalSaveAt = 0;
-    let isSyncingFromCloud = false;
-    let lastVisibilityRefreshAt = 0;
 
     async function syncDBToCloud() {
       if (!cloudUser || !cloudReady) return;
-      lastLocalSaveAt = Date.now();
       const { error } = await supabaseClient.from('house_app_data')
         .upsert({ user_id: cloudUser.id, data: db, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
       if (error) {
@@ -570,20 +535,13 @@
         : '<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>Lokal yaddaş · Sinxronizasiya gözləyir</span>';
     }
 
-    function setSyncButtonSpinning(spinning) {
-      const icon = document.getElementById('header-sync-icon');
-      const btn = document.getElementById('header-sync-btn');
-      if (icon) icon.classList.toggle('fa-spin', spinning);
-      if (btn) btn.disabled = spinning;
-    }
-
     async function loadCloudData() {
       if (!cloudUser) return;
       const { data, error } = await supabaseClient.from('house_app_data')
         .select('data').eq('user_id', cloudUser.id).maybeSingle();
       if (error) throw error;
       if (data?.data && Array.isArray(data.data.houses)) {
-        db = normalizeDB(data.data);
+        db = data.data;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
         cloudReady = true;
       } else {
@@ -593,73 +551,10 @@
       updateSyncStatus(true);
     }
 
-    async function refreshFromCloud(silent = false) {
-      if (!cloudUser || !cloudReady || isSyncingFromCloud || !navigator.onLine) return;
-      isSyncingFromCloud = true;
-      setSyncButtonSpinning(true);
-      try {
-        await loadCloudData();
-        render();
-        if (!silent) showToast('Məlumatlar Supabase ilə sinxronizasiya olundu!');
-      } catch (err) {
-        console.error('Bulud yeniləmə xətası:', err);
-        if (!silent) showToast('Yeniləmə alınmadı: ' + err.message, 'error');
-      } finally {
-        isSyncingFromCloud = false;
-        setSyncButtonSpinning(false);
-      }
-    }
-
-    function manualCloudSync() {
-      if (!cloudUser) {
-        showToast('Əvvəlcə Supabase hesabına daxil olun.', 'info');
-        return;
-      }
-      refreshFromCloud(false);
-    }
-
-    function subscribeRealtimeChannel() {
-      unsubscribeRealtimeChannel();
-      if (!cloudUser || typeof supabaseClient.channel !== 'function') return;
-
-      realtimeChannel = supabaseClient
-        .channel(`house_app_data_${cloudUser.id}`)
-        .on(
-          'postgres_changes',
-          {
-            event: '*',
-            schema: 'public',
-            table: 'house_app_data',
-            filter: `user_id=eq.${cloudUser.id}`
-          },
-          async (payload) => {
-            if (Date.now() - lastLocalSaveAt < 2500) return;
-            const incoming = payload?.new?.data;
-            if (incoming && Array.isArray(incoming.houses)) {
-              db = normalizeDB(incoming);
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
-              render();
-              showToast('Digər cihazdakı dəyişiklik tətbiq olundu.', 'info');
-            } else {
-              await refreshFromCloud(true);
-            }
-          }
-        )
-        .subscribe();
-    }
-
-    function unsubscribeRealtimeChannel() {
-      if (realtimeChannel) {
-        supabaseClient.removeChannel(realtimeChannel);
-        realtimeChannel = null;
-      }
-    }
-
-    function saveDB(data = db, triggerCloud = true) {
-      db = normalizeDB(data);
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(db)); }
+    function saveDB(data = db) {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
       catch (e) { showToast('Yaddaşda yer çatmır! Şəkil ölçüsünü azaldın.', 'error'); }
-      if (triggerCloud && cloudUser && cloudReady) {
+      if (cloudUser && cloudReady) {
         clearTimeout(cloudSyncTimer);
         updateSyncStatus(false);
         cloudSyncTimer = setTimeout(() => syncDBToCloud(), 700);
@@ -672,21 +567,6 @@
     function getHouse(id) { return db.houses.find(h => h.id === id); }
     function getHouseTypeMeta(type) { return HOUSE_TYPES.find(t => t.value === type) || HOUSE_TYPES[3]; }
     function getHouseUtilities(houseId) { return db.utilities.filter(u => u.houseId === houseId); }
-
-    function getElectricityMeter(houseId) {
-      if (!db.electricityMeter) db.electricityMeter = {};
-      if (!db.electricityMeter[houseId]) {
-        db.electricityMeter[houseId] = {
-          initialDebt: DEFAULT_METER_DEBT,
-          remainingDebt: DEFAULT_METER_DEBT,
-          history: []
-        };
-      }
-      if (!Array.isArray(db.electricityMeter[houseId].history)) {
-        db.electricityMeter[houseId].history = [];
-      }
-      return db.electricityMeter[houseId];
-    }
 
     function getUtilityPaymentsForMonth(utilityId, year, monthIndex) {
       const targetKey = monthKey(year, monthIndex);
@@ -815,24 +695,8 @@
       }
     }
 
-    window.addEventListener('online', () => {
-      updateNetworkStatus();
-      if (cloudUser && cloudReady) refreshFromCloud(true);
-    });
+    window.addEventListener('online', updateNetworkStatus);
     window.addEventListener('offline', updateNetworkStatus);
-
-    function handleAppResume() {
-      if (!cloudUser || !cloudReady || !navigator.onLine) return;
-      const now = Date.now();
-      if (now - lastVisibilityRefreshAt < 2500) return;
-      lastVisibilityRefreshAt = now;
-      refreshFromCloud(true);
-    }
-
-    document.addEventListener('visibilitychange', () => {
-      if (document.visibilityState === 'visible') handleAppResume();
-    });
-    window.addEventListener('focus', handleAppResume);
 
     function navigate(view, houseId = null, houseTab = 'utilities') {
       uiState.view = view;
@@ -861,8 +725,8 @@
       document.querySelectorAll('.mobile-nav-btn').forEach(btn => {
         const isActive = btn.dataset.nav === activeKey;
         btn.className = isActive
-          ? 'mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-3.5 rounded-xl bg-brand-600 text-white shadow-md transition active:scale-95'
-          : 'mobile-nav-btn flex flex-col items-center justify-center py-1.5 px-3.5 rounded-xl text-slate-600 hover:bg-slate-100 transition active:scale-95';
+          ? 'mobile-nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-brand-600'
+          : 'mobile-nav-btn flex flex-col items-center justify-center py-1 px-3 rounded-xl text-slate-500';
       });
     }
 
@@ -1123,7 +987,6 @@
       const yearRentalTotal = db.rentalPayments
         .filter(p => p.houseId === house.id && p.date.startsWith(`${y}-`))
         .reduce((s, p) => s + Number(p.amount || 0), 0);
-      const meter = getElectricityMeter(house.id);
 
       const rentalHtml = `
         <div class="space-y-5">
@@ -1146,65 +1009,6 @@
               <p class="text-xs text-slate-500">${y}-ci il cəmi</p>
               <p class="text-lg font-bold text-indigo-700 mt-1">${formatMoney(yearRentalTotal)}</p>
             </div>
-          </div>
-
-          <!-- Balanced Electricity Meter (50/50 debt payoff + tenant share) -->
-          <div class="bg-white rounded-2xl p-5 border border-amber-200/90 shadow-xs space-y-4">
-            <div class="flex items-start justify-between flex-wrap gap-3">
-              <div>
-                <div class="flex items-center gap-2">
-                  <span class="w-8 h-8 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center">
-                    <i class="fa-solid fa-bolt"></i>
-                  </span>
-                  <div>
-                    <h4 class="font-bold text-slate-900">Balanslı İşıq Sayğacı (50/50)</h4>
-                    <p class="text-xs text-slate-500">Yükləmənin yarısı balansa, yarısı borcdan silinməyə gedir; kirayəçi payı geri alınacaq kimi qeyd olunur.</p>
-                  </div>
-                </div>
-              </div>
-              <div class="flex items-center gap-2">
-                <button onclick="openElectricityDebtModal('${house.id}')" class="px-3 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-semibold transition">
-                  Borcu redaktə et
-                </button>
-                <button onclick="openElectricityTopupModal('${house.id}')" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-xs font-bold transition flex items-center gap-1.5">
-                  <i class="fa-solid fa-bolt"></i><span>Yükləmə et</span>
-                </button>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
-              <div class="p-3.5 rounded-xl bg-amber-50/70 border border-amber-200/70">
-                <span class="text-[11px] font-semibold text-amber-800 block">Qalıq borc</span>
-                <strong class="text-lg font-bold text-red-700">${formatMoney(meter.remainingDebt)}</strong>
-                <span class="text-[11px] text-amber-700 block">Başlanğıc: ${formatMoney(meter.initialDebt)}</span>
-              </div>
-              <div class="p-3.5 rounded-xl bg-slate-50 border border-slate-200/70">
-                <span class="text-[11px] font-semibold text-slate-600 block">Borcdan silinən cəm</span>
-                <strong class="text-lg font-bold text-slate-900">${formatMoney(Math.max(0, Number(meter.initialDebt || 0) - Number(meter.remainingDebt || 0)))}</strong>
-              </div>
-              <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-200/70">
-                <span class="text-[11px] font-semibold text-indigo-800 block">Yükləmə sayı</span>
-                <strong class="text-lg font-bold text-indigo-700">${meter.history.length}</strong>
-              </div>
-            </div>
-
-            ${meter.history.length > 0 ? `
-              <div class="divide-y divide-slate-100 pt-1">
-                ${meter.history.slice(0, 5).map(item => `
-                  <div class="py-2 flex items-center justify-between gap-2 text-xs">
-                    <div>
-                      <span class="font-bold text-slate-800">${formatDateAZ(item.date)} · ${formatMoney(item.amount)}</span>
-                      <span class="text-slate-500 ml-1">(${escapeHtml(item.note || '50/50 yükləmə')})</span>
-                    </div>
-                    <div class="text-right shrink-0">
-                      <span class="text-emerald-700 font-semibold">Balans: ${formatMoneyShort(item.balancePart)}</span>
-                      <span class="text-slate-300 mx-1">·</span>
-                      <span class="text-red-600 font-semibold">Borc: -${formatMoneyShort(item.debtPaid)}</span>
-                    </div>
-                  </div>
-                `).join('')}
-              </div>
-            ` : ''}
           </div>
 
           <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
@@ -1386,137 +1190,6 @@
       el.textContent = message;
       container.appendChild(el);
       setTimeout(() => el.remove(), 3200);
-    }
-
-    // =========================================================================
-    // BALANCED ELECTRICITY METER MODALS (50/50)
-    // =========================================================================
-    function openElectricityDebtModal(houseId) {
-      const meter = getElectricityMeter(houseId);
-      openModal('İşıq sayğacı borcunu redaktə et', `
-        <form id="em-debt-form" class="space-y-4">
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Başlanğıc borc (AZN)</label>
-            <input type="number" step="0.01" min="0" id="em-initial" required value="${Number(meter.initialDebt || 0)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Cari qalıq borc (AZN)</label>
-            <input type="number" step="0.01" min="0" id="em-remaining" required value="${Number(meter.remainingDebt || 0)}" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
-          </div>
-          <div class="flex justify-end gap-2 pt-2">
-            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Ləğv et</button>
-            <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-bold">Yadda saxla</button>
-          </div>
-        </form>
-      `, 'sm:max-w-sm');
-
-      document.getElementById('em-debt-form').onsubmit = e => {
-        e.preventDefault();
-        meter.initialDebt = Math.max(0, parseFloat(document.getElementById('em-initial').value) || 0);
-        meter.remainingDebt = Math.max(0, parseFloat(document.getElementById('em-remaining').value) || 0);
-        saveDB();
-        closeModal();
-        showToast('Sayğac borcu yeniləndi!');
-        render();
-      };
-    }
-
-    function openElectricityTopupModal(houseId) {
-      const meter = getElectricityMeter(houseId);
-      openModal('Balanslı İşıq Yükləməsi (50/50)', `
-        <form id="em-topup-form" class="space-y-4">
-          <div class="grid grid-cols-2 gap-3">
-            <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Yüklənən məbləğ (AZN) *</label>
-              <input type="number" step="0.01" min="0.01" id="emt-amount" required placeholder="40" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
-            </div>
-            <div>
-              <label class="block text-xs font-semibold text-slate-600 mb-1">Tarix *</label>
-              <input type="date" id="emt-date" required value="${getTodayISO()}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
-            </div>
-          </div>
-
-          <div id="emt-preview" class="p-3.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-slate-700 space-y-1.5">
-            <div class="flex justify-between"><span>Balansa (istifadəyə) gedən:</span><strong id="emt-bal" class="text-emerald-700">0.00 AZN</strong></div>
-            <div class="flex justify-between"><span>Borcdan silinən:</span><strong id="emt-debt-paid" class="text-slate-900">0.00 AZN</strong></div>
-            <div class="flex justify-between"><span>Yeni qalıq borc:</span><strong id="emt-new-debt" class="text-red-700">${formatMoney(meter.remainingDebt)}</strong></div>
-            <div class="flex justify-between pt-1 border-t border-amber-200/70"><span>Kirayəçidən geri alınacaq:</span><strong id="emt-tenant" class="text-red-700">0.00 AZN</strong></div>
-          </div>
-
-          <div>
-            <label class="block text-xs font-semibold text-slate-600 mb-1">Qeyd (istəyə bağlı)</label>
-            <input type="text" id="emt-note" placeholder="Məs: Kart yükləməsi" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-amber-500" />
-          </div>
-
-          <div class="flex justify-end gap-2 pt-2">
-            <button type="button" onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-sm font-semibold">Ləğv et</button>
-            <button type="submit" class="px-5 py-2 rounded-xl bg-amber-500 hover:bg-amber-600 text-white text-sm font-bold">Təsdiqlə və qeyd et</button>
-          </div>
-        </form>
-      `, 'sm:max-w-md');
-
-      const amtInput = document.getElementById('emt-amount');
-      const updatePreview = () => {
-        const amt = Math.max(0, parseFloat(amtInput.value) || 0);
-        const half = amt / 2;
-        const debtPaid = Math.min(Number(meter.remainingDebt || 0), half);
-        const newDebt = Math.max(0, Number(meter.remainingDebt || 0) - debtPaid);
-        document.getElementById('emt-bal').textContent = formatMoney(half);
-        document.getElementById('emt-debt-paid').textContent = formatMoney(debtPaid);
-        document.getElementById('emt-new-debt').textContent = formatMoney(newDebt);
-        document.getElementById('emt-tenant').textContent = formatMoney(half);
-      };
-      amtInput.addEventListener('input', updatePreview);
-
-      document.getElementById('em-topup-form').onsubmit = e => {
-        e.preventDefault();
-        const amount = parseFloat(amtInput.value);
-        const date = document.getElementById('emt-date').value;
-        const note = document.getElementById('emt-note').value.trim();
-        if (!amount || amount <= 0) return;
-
-        const balancePart = Number((amount / 2).toFixed(2));
-        const tenantShare = Number((amount / 2).toFixed(2));
-        const debtPaid = Number(Math.min(Number(meter.remainingDebt || 0), amount / 2).toFixed(2));
-        meter.remainingDebt = Number(Math.max(0, Number(meter.remainingDebt || 0) - debtPaid).toFixed(2));
-
-        meter.history.unshift({
-          id: uid('em'),
-          date,
-          amount,
-          balancePart,
-          debtPaid,
-          tenantShare,
-          remainingDebtAfter: meter.remainingDebt,
-          note
-        });
-
-        // Link to existing reimbursement system on the house's "İşıq" utility
-        let lightUtil = db.utilities.find(u => u.houseId === houseId && u.name.toLowerCase() === 'işıq');
-        if (!lightUtil) {
-          lightUtil = { id: uid('u'), houseId, name: 'İşıq', active: true };
-          db.utilities.push(lightUtil);
-        }
-
-        db.utilityPayments.push({
-          id: uid('up'),
-          houseId,
-          utilityId: lightUtil.id,
-          amount: tenantShare,
-          date,
-          note: note ? `${note} (50/50 işıq payı)` : `50/50 işıq yükləməsi (${formatMoneyShort(amount)} → borc: ${formatMoneyShort(meter.remainingDebt)})`,
-          reimbursementRequired: true,
-          reimbursementCollected: false,
-          reimbursementHistory: [],
-          receiptName: '',
-          receiptData: ''
-        });
-
-        saveDB();
-        closeModal();
-        showToast(`Yükləmə qeydə alındı! Yeni borc: ${formatMoney(meter.remainingDebt)}`);
-        render();
-      };
     }
 
     function renderSearchView() {
@@ -1936,7 +1609,7 @@
         try {
           const parsed = JSON.parse(reader.result);
           if (!parsed.houses || !Array.isArray(parsed.houses)) throw new Error('Yanlış fayl strukturu');
-          db = normalizeDB(parsed);
+          db = parsed;
           saveDB();
           showToast('Məlumatlar uğurla bərpa edildi!');
           navigate('dashboard');
@@ -2009,9 +1682,6 @@
           DEFAULT_UTILITIES.forEach(uName => {
             db.utilities.push({ id: uid('u'), houseId: newId, name: uName, active: true });
           });
-          if (type === 'rental') {
-            db.electricityMeter[newId] = { initialDebt: DEFAULT_METER_DEBT, remainingDebt: DEFAULT_METER_DEBT, history: [] };
-          }
           showToast('Yeni ev əlavə edildi!');
         }
         saveDB();
@@ -2032,7 +1702,6 @@
           db.utilityPayments = db.utilityPayments.filter(x => x.houseId !== houseId);
           db.tenants = db.tenants.filter(x => x.houseId !== houseId);
           db.rentalPayments = db.rentalPayments.filter(x => x.houseId !== houseId);
-          if (db.electricityMeter) delete db.electricityMeter[houseId];
           saveDB();
           showToast('Ev silindi.');
           navigate('dashboard');
@@ -2559,7 +2228,6 @@
       const username = user.user_metadata?.username || (user.email || '').split('@')[0] || 'admin';
       setSession(username, remember);
       await loadCloudData();
-      subscribeRealtimeChannel();
       hideAuthScreen();
       render();
     }
@@ -2613,7 +2281,6 @@
     }
 
     async function logout() {
-      unsubscribeRealtimeChannel();
       await supabaseClient.auth.signOut();
       cloudUser = null;
       cloudReady = false;
@@ -2735,11 +2402,7 @@
       } else showAuthScreen();
 
       supabaseClient.auth.onAuthStateChange((_event, session) => {
-        if (!session) {
-          unsubscribeRealtimeChannel();
-          cloudUser = null;
-          cloudReady = false;
-        }
+        if (!session) { cloudUser = null; cloudReady = false; }
       });
     });
   </script>
