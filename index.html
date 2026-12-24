@@ -141,11 +141,11 @@
 
         <!-- Default credentials hint -->
         <div class="p-3 rounded-xl bg-indigo-50 border border-indigo-100 text-center">
-          <p class="text-[11px] font-semibold text-indigo-800">Test / İlkin giriş məlumatları:</p>
+          <p class="text-[11px] font-semibold text-indigo-800">Supabase hesabı ilə giriş:</p>
           <p class="text-xs text-indigo-700 mt-0.5">
             İstifadəçi: <strong class="font-mono bg-white px-1.5 py-0.5 rounded border border-indigo-200">admin</strong>
             &nbsp;·&nbsp;
-            Parol: <strong class="font-mono bg-white px-1.5 py-0.5 rounded border border-indigo-200">123456</strong>
+            Parol: <strong class="font-mono bg-white px-1.5 py-0.5 rounded border border-indigo-200">Supabase parolunuz</strong>
           </p>
         </div>
       </form>
@@ -165,7 +165,7 @@
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1.5">Parol</label>
           <div class="relative">
-            <input type="password" id="reg-password" required minlength="4" placeholder="Ən azı 4 simvol" class="w-full px-3.5 pr-10 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+            <input type="password" id="reg-password" required minlength="6" placeholder="Ən azı 6 simvol" class="w-full px-3.5 pr-10 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
             <button type="button" onclick="togglePasswordVisibility('reg-password', this)" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 p-1">
               <i class="fa-solid fa-eye text-sm"></i>
             </button>
@@ -174,7 +174,7 @@
 
         <div>
           <label class="block text-xs font-semibold text-slate-600 mb-1.5">Parolu təsdiqlə</label>
-          <input type="password" id="reg-password-confirm" required minlength="4" placeholder="Parolu təkrar yazın" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+          <input type="password" id="reg-password-confirm" required minlength="6" placeholder="Parolu təkrar yazın" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
         </div>
 
         <button type="submit" class="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-bold shadow-md transition flex items-center justify-center gap-2">
@@ -206,10 +206,20 @@
         <i class="fa-solid fa-magnifying-glass w-5 text-center"></i>
         <span>Axtarış</span>
       </button>
+      <button onclick="navigate('reports')" data-nav="reports" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition text-indigo-100 hover:bg-indigo-800/60">
+        <i class="fa-solid fa-chart-pie w-5 text-center"></i>
+        <span>Hesabatlar</span>
+      </button>
+      <button onclick="navigate('settings')" data-nav="settings" class="nav-btn w-full flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium transition text-indigo-100 hover:bg-indigo-800/60">
+        <i class="fa-solid fa-gear w-5 text-center"></i>
+        <span>Parametrlər / Nüsxə</span>
+      </button>
+    </nav>
+
     <div class="p-4 border-t border-indigo-800/60 space-y-2.5">
       <div id="desktop-sync-status" class="flex items-center gap-2 text-xs font-medium px-3 py-2 rounded-lg bg-indigo-950/60 text-emerald-300">
         <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-        <span>Onlayn · Lokal yaddaş aktiv</span>
+        <span>Supabase · Bulud yaddaşı</span>
       </div>
       <div class="flex items-center justify-between px-3 py-2 rounded-lg bg-indigo-800/40">
         <div class="flex items-center gap-2 min-w-0">
@@ -309,12 +319,12 @@
   <!-- Toast Notification Container -->
   <div id="toast-container" class="fixed top-4 right-4 z-[60] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
 
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <script>
     // =========================================================================
     // CONSTANTS & HELPERS
     // =========================================================================
     const STORAGE_KEY = 'ev_idareetme_pwa_v1';
-    const AUTH_USERS_KEY = 'ev_idareetme_auth_users_v1';
     const AUTH_SESSION_KEY = 'ev_idareetme_auth_session_v1';
     const MONTHS_AZ = [
       'Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'İyun',
@@ -328,7 +338,6 @@
     ];
     const DEFAULT_UTILITIES = ['İşıq', 'Qaz', 'Su', 'İnternet', 'Komendant'];
 
-    // Current date default (Asia/Baku)
     function getTodayISO() {
       const now = new Date();
       const tzDate = new Date(now.toLocaleString('en-US', { timeZone: 'Asia/Baku' }));
@@ -338,7 +347,6 @@
       return `${y}-${m}-${d}`;
     }
 
-    // Format YYYY-MM-DD -> GG.AA.İİİİ
     function formatDateAZ(isoDate) {
       if (!isoDate) return '-';
       const parts = isoDate.split('-');
@@ -346,7 +354,6 @@
       return `${parts[2]}.${parts[1]}.${parts[0]}`;
     }
 
-    // Format AZN money
     function formatMoney(num) {
       const n = Number(num) || 0;
       return n.toLocaleString('az-AZ', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' AZN';
@@ -360,7 +367,7 @@
     function getYearMonthFromISO(isoDate) {
       if (!isoDate) return { year: 2026, month: 11 };
       const [y, m] = isoDate.split('-').map(Number);
-      return { year: y, month: m - 1 }; // month 0-11
+      return { year: y, month: m - 1 };
     }
 
     function monthKey(year, monthIndex) {
@@ -382,18 +389,18 @@
     }
 
     // =========================================================================
-    // STATE & LOCAL STORAGE
+    // STATE & LOCAL / CLOUD STORAGE
     // =========================================================================
     const todayParts = getYearMonthFromISO(getTodayISO());
     let uiState = {
-      view: 'dashboard', // 'dashboard' | 'house' | 'search' | 'reports' | 'settings'
+      view: 'dashboard',
       selectedHouseId: null,
-      houseTab: 'utilities', // 'utilities' | 'rental'
+      houseTab: 'utilities',
       selectedYear: todayParts.year,
-      selectedMonth: todayParts.month, // 0-11
+      selectedMonth: todayParts.month,
       searchFilters: {
         query: '',
-        type: 'all', // 'all' | 'utility' | 'rental'
+        type: 'all',
         year: 'all',
         month: 'all',
         minAmount: '',
@@ -424,25 +431,21 @@
       ];
 
       const utilities = [
-        // Mənim evim
         { id: 'u1', houseId: h1, name: 'İşıq', active: true },
         { id: 'u2', houseId: h1, name: 'Qaz', active: true },
         { id: 'u3', houseId: h1, name: 'Su', active: true },
         { id: 'u4', houseId: h1, name: 'İnternet', active: true },
         { id: 'u5', houseId: h1, name: 'Komendant', active: true },
-        // Atamgilin evi
         { id: 'u6', houseId: h2, name: 'İşıq', active: true },
         { id: 'u7', houseId: h2, name: 'Qaz', active: true },
         { id: 'u8', houseId: h2, name: 'Su', active: true },
         { id: 'u9', houseId: h2, name: 'İnternet', active: true },
         { id: 'u10', houseId: h2, name: 'Komendant', active: true },
-        // Kirayə verilən ev
         { id: 'u11', houseId: h3, name: 'İşıq', active: true },
         { id: 'u12', houseId: h3, name: 'Qaz', active: true },
         { id: 'u13', houseId: h3, name: 'Su', active: true },
         { id: 'u14', houseId: h3, name: 'İnternet', active: false },
         { id: 'u15', houseId: h3, name: 'Komendant', active: true },
-        // Bağ evi
         { id: 'u16', houseId: h4, name: 'İşıq', active: true },
         { id: 'u17', houseId: h4, name: 'Qaz', active: true },
         { id: 'u18', houseId: h4, name: 'Su', active: true },
@@ -451,71 +454,43 @@
       ];
 
       const utilityPayments = [
-        // Current month - Mənim evim (all paid!)
         { id: 'up1', houseId: h1, utilityId: 'u1', amount: 42.50, date: `${y}-${m}-05`, note: 'Aylıq işıq ödənişi', receiptName: '', receiptData: '' },
         { id: 'up2', houseId: h1, utilityId: 'u2', amount: 28.00, date: `${y}-${m}-07`, note: 'Qaz sayğacı', receiptName: '', receiptData: '' },
         { id: 'up3', houseId: h1, utilityId: 'u3', amount: 14.20, date: `${y}-${m}-08`, note: 'Azərsu', receiptName: '', receiptData: '' },
         { id: 'up4', houseId: h1, utilityId: 'u4', amount: 25.00, date: `${y}-${m}-10`, note: 'Fiber internet 100 Mbps', receiptName: '', receiptData: '' },
         { id: 'up5', houseId: h1, utilityId: 'u5', amount: 30.00, date: `${y}-${m}-12`, note: 'Bina xidməti', receiptName: '', receiptData: '' },
-        // Previous month - Mənim evim
-        { id: 'up6', houseId: h1, utilityId: 'u1', amount: 38.00, date: `${py}-${pm}-06`, note: 'Noyabr/keçən ay', receiptName: '', receiptData: '' },
+        { id: 'up6', houseId: h1, utilityId: 'u1', amount: 38.00, date: `${py}-${pm}-06`, note: 'Keçən ay', receiptName: '', receiptData: '' },
         { id: 'up7', houseId: h1, utilityId: 'u2', amount: 19.50, date: `${py}-${pm}-09`, note: '', receiptName: '', receiptData: '' },
         { id: 'up8', houseId: h1, utilityId: 'u4', amount: 25.00, date: `${py}-${pm}-10`, note: 'Fiber internet', receiptName: '', receiptData: '' },
-
-        // Current month - Atamgilin evi (partially paid)
         { id: 'up9', houseId: h2, utilityId: 'u6', amount: 31.40, date: `${y}-${m}-04`, note: '', receiptName: '', receiptData: '' },
         { id: 'up10', houseId: h2, utilityId: 'u8', amount: 12.00, date: `${y}-${m}-11`, note: '', receiptName: '', receiptData: '' },
         { id: 'up11', houseId: h2, utilityId: 'u10', amount: 20.00, date: `${y}-${m}-12`, note: 'Komendant haqqı', receiptName: '', receiptData: '' },
-
-        // Current month - Kirayə ev
         { id: 'up12', houseId: h3, utilityId: 'u15', amount: 35.00, date: `${y}-${m}-02`, note: 'Ev sahibi tərəfindən ödənilib', receiptName: '', receiptData: '' },
-
-        // Current month - Bağ evi
         { id: 'up13', houseId: h4, utilityId: 'u17', amount: 15.00, date: `${y}-${m}-03`, note: 'Qış istilik üçün minimal', receiptName: '', receiptData: '' }
       ];
 
       const tenants = [
         {
-          id: 't_old_1',
-          houseId: h3,
-          fullName: 'Rəşad Quliyev',
-          phone: '050 412 33 44',
-          idCard: 'AZE 12345678',
-          startDate: `${y}-01-01`,
-          endDate: `${y}-06-30`,
-          contractInfo: 'Müqavilə #01/2026',
-          monthlyRent: 550,
-          notes: 'Müqavilə bitdiyi üçün təhvil verdi.',
-          isActive: false
+          id: 't_old_1', houseId: h3, fullName: 'Rəşad Quliyev', phone: '050 412 33 44', idCard: 'AZE 12345678',
+          startDate: `${y}-01-01`, endDate: `${y}-06-30`, contractInfo: 'Müqavilə #01/2026', monthlyRent: 550,
+          notes: 'Müqavilə bitdiyi üçün təhvil verdi.', isActive: false
         },
         {
-          id: 't_active_1',
-          houseId: h3,
-          fullName: 'Nigar Məmmədova',
-          phone: '055 789 10 20',
-          idCard: 'AZE 87654321',
-          startDate: `${y}-07-01`,
-          endDate: '',
-          contractInfo: 'Müqavilə #04/2026 (1 illik)',
-          monthlyRent: 600,
-          notes: 'Ödənişləri adətən hissə-hissə edir.',
-          isActive: true
+          id: 't_active_1', houseId: h3, fullName: 'Nigar Məmmədova', phone: '055 789 10 20', idCard: 'AZE 87654321',
+          startDate: `${y}-07-01`, endDate: '', contractInfo: 'Müqavilə #04/2026 (1 illik)', monthlyRent: 600,
+          notes: 'Ödənişləri adətən hissə-hissə edir.', isActive: true
         }
       ];
 
-      // Monthly rent overrides (history preservation when monthly rent changes)
       const rentalMonthlyTerms = {
         [`${h3}_${monthKey(py, prevMDate.getMonth())}`]: 600,
         [`${h3}_${monthKey(y, todayParts.month)}`]: 600
       };
 
       const rentalPayments = [
-        // Previous month full
         { id: 'rp1', houseId: h3, tenantId: 't_active_1', amount: 600, date: `${py}-${pm}-05`, note: 'Tam ödənildi', receiptName: '', receiptData: '' },
-        // Current month partial (400 AZN out of 600 AZN)
         { id: 'rp2', houseId: h3, tenantId: 't_active_1', amount: 200, date: `${y}-${m}-01`, note: '1-ci hissə (nağd)', receiptName: '', receiptData: '' },
         { id: 'rp3', houseId: h3, tenantId: 't_active_1', amount: 200, date: `${y}-${m}-15`, note: '2-ci hissə (kartla)', receiptName: '', receiptData: '' },
-        // Old tenant historical payment
         { id: 'rp4', houseId: h3, tenantId: 't_old_1', amount: 550, date: `${y}-05-05`, note: 'May ayı kirayəsi', receiptName: '', receiptData: '' }
       ];
 
@@ -539,28 +514,59 @@
       return seed;
     }
 
+    let cloudUser = null;
+    let cloudSyncTimer = null;
+    let cloudReady = false;
+
+    async function syncDBToCloud() {
+      if (!cloudUser || !cloudReady) return;
+      const { error } = await supabaseClient.from('house_app_data')
+        .upsert({ user_id: cloudUser.id, data: db, updated_at: new Date().toISOString() }, { onConflict: 'user_id' });
+      if (error) {
+        console.error('Supabase sync xətası:', error);
+        showToast('Bulud yaddaşına yazılmadı: ' + error.message, 'error');
+      } else updateSyncStatus(true);
+    }
+
+    function updateSyncStatus(online) {
+      const el = document.getElementById('desktop-sync-status');
+      if (el) el.innerHTML = online
+        ? '<span class="w-2 h-2 rounded-full bg-emerald-400"></span><span>Supabase · Sinxronizasiya aktiv</span>'
+        : '<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>Lokal yaddaş · Sinxronizasiya gözləyir</span>';
+    }
+
+    async function loadCloudData() {
+      if (!cloudUser) return;
+      const { data, error } = await supabaseClient.from('house_app_data')
+        .select('data').eq('user_id', cloudUser.id).maybeSingle();
+      if (error) throw error;
+      if (data?.data && Array.isArray(data.data.houses)) {
+        db = data.data;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+        cloudReady = true;
+      } else {
+        cloudReady = true;
+        await syncDBToCloud();
+      }
+      updateSyncStatus(true);
+    }
+
     function saveDB(data = db) {
-      try {
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-      } catch (e) {
-        showToast('Yaddaşda yer çatmır! Şəkil ölçüsünü azaldın.', 'error');
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); }
+      catch (e) { showToast('Yaddaşda yer çatmır! Şəkil ölçüsünü azaldın.', 'error'); }
+      if (cloudUser && cloudReady) {
+        clearTimeout(cloudSyncTimer);
+        updateSyncStatus(false);
+        cloudSyncTimer = setTimeout(() => syncDBToCloud(), 700);
       }
     }
 
     // =========================================================================
     // BUSINESS LOGIC HELPERS
     // =========================================================================
-    function getHouse(id) {
-      return db.houses.find(h => h.id === id);
-    }
-
-    function getHouseTypeMeta(type) {
-      return HOUSE_TYPES.find(t => t.value === type) || HOUSE_TYPES[3];
-    }
-
-    function getHouseUtilities(houseId) {
-      return db.utilities.filter(u => u.houseId === houseId);
-    }
+    function getHouse(id) { return db.houses.find(h => h.id === id); }
+    function getHouseTypeMeta(type) { return HOUSE_TYPES.find(t => t.value === type) || HOUSE_TYPES[3]; }
+    function getHouseUtilities(houseId) { return db.utilities.filter(u => u.houseId === houseId); }
 
     function getUtilityPaymentsForMonth(utilityId, year, monthIndex) {
       const targetKey = monthKey(year, monthIndex);
@@ -574,13 +580,8 @@
         .reduce((sum, p) => sum + Number(p.amount || 0), 0);
     }
 
-    function getActiveTenant(houseId) {
-      return db.tenants.find(t => t.houseId === houseId && t.isActive) || null;
-    }
-
-    function getPastTenants(houseId) {
-      return db.tenants.filter(t => t.houseId === houseId && !t.isActive);
-    }
+    function getActiveTenant(houseId) { return db.tenants.find(t => t.houseId === houseId && t.isActive) || null; }
+    function getPastTenants(houseId) { return db.tenants.filter(t => t.houseId === houseId && !t.isActive); }
 
     function getExpectedRentForMonth(houseId, year, monthIndex) {
       const key = `${houseId}_${monthKey(year, monthIndex)}`;
@@ -684,7 +685,7 @@
           ? 'flex items-center gap-2 text-xs font-medium px-3 py-2 rounded-lg bg-indigo-950/60 text-emerald-300'
           : 'flex items-center gap-2 text-xs font-medium px-3 py-2 rounded-lg bg-amber-950/60 text-amber-300';
         desktopEl.innerHTML = online
-          ? '<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span><span>Onlayn · Lokal yaddaş aktiv</span>'
+          ? '<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span><span>Supabase · Bulud yaddaşı</span>'
           : '<span class="w-2 h-2 rounded-full bg-amber-400"></span><span>Oflayn · Lokal yaddaş aktiv</span>';
       }
       if (mobileDot) {
@@ -787,7 +788,6 @@
 
       return `
         <div class="space-y-6">
-          <!-- KPI Summary Strip -->
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
             <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
               <p class="text-xs font-medium text-slate-500">Kommunal xərc (${MONTHS_AZ[m]})</p>
@@ -808,7 +808,6 @@
             </div>
           </div>
 
-          <!-- Desktop Matrix Panel -->
           <div class="hidden md:block bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
             <div class="px-6 py-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2">
               <div>
@@ -859,7 +858,6 @@
             </div>
           </div>
 
-          <!-- Mobile & Grid House Cards -->
           <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3.5">
             ${houseSummaries.map(({ house, paidCount, unpaidCount, monthSum, rental }) => {
               const meta = getHouseTypeMeta(house.type);
@@ -992,7 +990,6 @@
 
       const rentalHtml = `
         <div class="space-y-5">
-          <!-- Rental Summary Cards -->
           <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
             <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs">
               <p class="text-xs text-slate-500">Aylıq kirayə</p>
@@ -1014,7 +1011,6 @@
             </div>
           </div>
 
-          <!-- Active Tenant Card -->
           <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs">
             <div class="flex items-center justify-between flex-wrap gap-2 mb-3">
               <h4 class="font-bold text-slate-900">Cari Kirayəçi</h4>
@@ -1032,7 +1028,6 @@
             ` : `<p class="text-sm text-slate-400">Aktiv kirayəçi təyin edilməyib.</p>`}
           </div>
 
-          <!-- Rental Payments for Selected Month -->
           <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs space-y-3">
             <div class="flex items-center justify-between">
               <h4 class="font-bold text-slate-900">${monthLabel} — Kirayə Ödənişləri</h4>
@@ -1058,7 +1053,6 @@
             `}
           </div>
 
-          <!-- Past / Archived Tenants -->
           <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs space-y-3">
             <div class="flex items-center justify-between flex-wrap gap-2">
               <h4 class="font-bold text-slate-900">Arxiv / Köhnə Kirayəçilər (${pastTenants.length})</h4>
@@ -1085,7 +1079,6 @@
 
       return `
         <div class="space-y-5">
-          <!-- House Header Card -->
           <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs flex items-center justify-between flex-wrap gap-3">
             <div>
               <h3 class="text-xl font-bold text-slate-900">${escapeHtml(house.name)}</h3>
@@ -1208,30 +1201,18 @@
           const h = getHouse(p.houseId);
           const u = db.utilities.find(x => x.id === p.utilityId);
           return {
-            id: p.id,
-            kind: 'utility',
-            date: p.date,
-            houseId: p.houseId,
-            houseName: h ? h.name : 'Ev',
-            label: u ? u.name : 'Kommunal',
-            person: '',
-            note: p.note || '',
-            amount: Number(p.amount || 0)
+            id: p.id, kind: 'utility', date: p.date, houseId: p.houseId,
+            houseName: h ? h.name : 'Ev', label: u ? u.name : 'Kommunal',
+            person: '', note: p.note || '', amount: Number(p.amount || 0)
           };
         }),
         ...db.rentalPayments.map(p => {
           const h = getHouse(p.houseId);
           const t = db.tenants.find(x => x.id === p.tenantId);
           return {
-            id: p.id,
-            kind: 'rental',
-            date: p.date,
-            houseId: p.houseId,
-            houseName: h ? h.name : 'Ev',
-            label: 'Kirayə',
-            person: t ? t.fullName : '',
-            note: p.note || '',
-            amount: Number(p.amount || 0)
+            id: p.id, kind: 'rental', date: p.date, houseId: p.houseId,
+            houseName: h ? h.name : 'Ev', label: 'Kirayə',
+            person: t ? t.fullName : '', note: p.note || '', amount: Number(p.amount || 0)
           };
         })
       ];
@@ -1251,13 +1232,11 @@
         .sort((a, b) => b.date.localeCompare(a.date));
 
       const totalSum = filtered.reduce((s, r) => s + r.amount, 0);
-
       const years = [...new Set(allRecords.map(r => getYearMonthFromISO(r.date).year))].sort((a, b) => b - a);
       if (!years.includes(todayParts.year)) years.unshift(todayParts.year);
 
       return `
         <div class="space-y-5">
-          <!-- Filters Card -->
           <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs space-y-4">
             <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-6 gap-3">
               <div class="lg:col-span-2">
@@ -1292,7 +1271,6 @@
               </div>
             </div>
 
-            <!-- Quick Filters -->
             <div class="flex flex-wrap items-center gap-2 pt-2 border-t border-slate-100">
               <span class="text-xs text-slate-500 font-medium">Tez axtarış:</span>
               <button onclick="quickSearch('İşıq', 'utility', '${todayParts.year}', 'all')" class="px-3 py-1 rounded-full bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition">Bu ilki işıq ödənişləri</button>
@@ -1301,7 +1279,6 @@
             </div>
           </div>
 
-          <!-- Results -->
           <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden">
             <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between flex-wrap gap-2">
               <h4 class="font-bold text-slate-900">Nəticələr (${filtered.length} qeyd)</h4>
@@ -1360,9 +1337,6 @@
       render();
     }
 
-    // =========================================================================
-    // 5. REPORTS & EXPORT VIEW (Chart.js, UTF-8 CSV, Print PDF)
-    // =========================================================================
     function renderReportsView() {
       const y = uiState.selectedYear;
       const m = uiState.selectedMonth;
@@ -1392,7 +1366,6 @@
 
       return `
         <div class="space-y-6">
-          <!-- Export Actions Bar -->
           <div class="bg-white rounded-2xl p-4 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-3 no-print">
             <div>
               <h3 class="font-bold text-slate-900">Hesabat Dövrü: ${monthLabel}</h3>
@@ -1408,7 +1381,6 @@
             </div>
           </div>
 
-          <!-- Charts Row -->
           <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
             <div class="bg-white rounded-2xl p-5 border border-slate-200/80 shadow-xs print-card">
               <h4 class="font-bold text-slate-900 text-sm mb-3">İllik Kommunal Xərclər Dinamikası (${y})</h4>
@@ -1420,7 +1392,6 @@
             </div>
           </div>
 
-          <!-- Utility Summary Table -->
           <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden print-card">
             <div class="px-5 py-4 border-b border-slate-100">
               <h4 class="font-bold text-slate-900">Ev üzrə Kommunal Xərclər Hesabatı</h4>
@@ -1445,7 +1416,6 @@
             </table>
           </div>
 
-          <!-- Rental Summary Table -->
           <div class="bg-white rounded-2xl border border-slate-200/80 shadow-xs overflow-hidden print-card">
             <div class="px-5 py-4 border-b border-slate-100">
               <h4 class="font-bold text-slate-900">Kirayə Gəlirləri Hesabatı</h4>
@@ -1527,7 +1497,7 @@
     }
 
     function exportReportsCSV() {
-      let csv = '\uFEFF'; // UTF-8 BOM for Azerbaijani characters in Excel
+      let csv = '\uFEFF';
       csv += 'Növ,Tarix,Ev,Xidmət/Kirayəçi,Məbləğ (AZN),Qeyd\n';
 
       db.utilityPayments.forEach(p => {
@@ -1551,14 +1521,10 @@
       showToast('Excel (CSV) hesabatı uğurla yükləndi!');
     }
 
-    // =========================================================================
-    // 6. SETTINGS / BACKUP / RESET VIEW
-    // =========================================================================
     function renderSettingsView() {
       const currentUser = getCurrentUsername();
       return `
         <div class="max-w-2xl space-y-5">
-          <!-- Account & Password Change Card -->
           <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-4">
             <div class="flex items-center justify-between gap-3">
               <div>
@@ -1584,16 +1550,16 @@
               <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
                   <label class="block text-xs font-semibold text-slate-600 mb-1">Yeni parol (istəyə bağlı)</label>
-                  <input type="password" id="cc-new-pass" minlength="4" placeholder="Dəyişmək üçün yazın" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                  <input type="password" id="cc-new-pass" minlength="6" placeholder="Ən azı 6 simvol" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
                 </div>
                 <div>
                   <label class="block text-xs font-semibold text-slate-600 mb-1">Yeni parol təkrar</label>
-                  <input type="password" id="cc-new-pass-confirm" minlength="4" placeholder="Təkrar yazın" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+                  <input type="password" id="cc-new-pass-confirm" minlength="6" placeholder="Təkrar yazın" class="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
                 </div>
               </div>
               <div class="flex justify-end pt-1">
                 <button type="submit" class="px-4 py-2 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition flex items-center gap-2">
-                  <i class="fa-solid fa-key"></i><span>İstifadəçi adı / parolu yenilə</span>
+                  <i class="fa-solid fa-key"></i><span>Parolu yenilə</span>
                 </button>
               </div>
             </form>
@@ -1601,7 +1567,7 @@
 
           <div class="bg-white rounded-2xl p-6 border border-slate-200/80 shadow-xs space-y-4">
             <h3 class="font-bold text-slate-900">Ehtiyat Nüsxə (JSON Backup)</h3>
-            <p class="text-sm text-slate-500">Bütün evlər, kommunal xidmətlər, kirayəçilər və ödəniş tarixçələri brauzerinizin lokal yaddaşında saxlanılır. Məlumatlarınızı təhlükəsizlik üçün JSON faylı kimi endirə və ya geri yükləyə bilərsiniz.</p>
+            <p class="text-sm text-slate-500">Məlumatlar Supabase bulud bazası ilə sinxronizasiya olunur və ehtiyat nüsxə kimi JSON faylına endirilə bilər.</p>
             <div class="flex flex-wrap gap-3">
               <button onclick="exportJSONBackup()" class="px-4 py-2.5 rounded-xl bg-brand-600 hover:bg-brand-700 text-white text-sm font-semibold transition flex items-center gap-2">
                 <i class="fa-solid fa-download"></i><span>JSON Nüsxəni Endir</span>
@@ -1924,12 +1890,8 @@
         const finalize = (receiptName, receiptData) => {
           if (!Array.isArray(p.reimbursementHistory)) p.reimbursementHistory = [];
           p.reimbursementHistory.push({
-            id: uid('rh'),
-            amount,
-            date,
-            note,
-            receiptName: receiptName || '',
-            receiptData: receiptData || ''
+            id: uid('rh'), amount, date, note,
+            receiptName: receiptName || '', receiptData: receiptData || ''
           });
           p.reimbursementCollected = getPaymentReimbursementPending(p) <= 0.009;
           saveDB();
@@ -1947,29 +1909,6 @@
           finalize('', '');
         }
       };
-    }
-
-    function openReimbursementHistoryModal(paymentId) {
-      const p = db.utilityPayments.find(x => x.id === paymentId);
-      if (!p) return;
-      const u = db.utilities.find(x => x.id === p.utilityId);
-      const history = Array.isArray(p.reimbursementHistory) ? p.reimbursementHistory : [];
-      openModal(`Geri Alınma Tarixçəsi — ${escapeHtml(u?.name || '')}`, `
-        <div class="space-y-3">
-          <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-xs text-emerald-900">
-            Ödəniş: <strong>${formatMoney(p.amount)}</strong> (${formatDateAZ(p.date)}) · Alınan: <strong>${formatMoney(getPaymentReimbursementCollected(p))}</strong>
-          </div>
-          ${history.length === 0 ? `<p class="text-xs text-slate-400">Tarixçə qeydi yoxdur.</p>` : history.map(h => `
-            <div class="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs flex items-center justify-between">
-              <div>
-                <p class="font-bold text-slate-900">${formatDateAZ(h.date)} · <span class="text-emerald-700">${formatMoney(h.amount)}</span></p>
-                <p class="text-slate-500">${escapeHtml(h.note || 'Qeyd yoxdur')}</p>
-              </div>
-              ${h.receiptName ? `<button onclick="previewReceipt('${escapeHtml(h.receiptName)}', '${h.receiptData || ''}')" class="text-indigo-600 hover:underline"><i class="fa-solid fa-paperclip"></i></button>` : ''}
-            </div>
-          `).join('')}
-        </div>
-      `, 'sm:max-w-md');
     }
 
     function openUtilityHistoryModal(utilityId) {
@@ -2261,67 +2200,36 @@
     }
 
     // =========================================================================
-    // INIT
+    // SUPABASE AUTHENTICATION
     // =========================================================================
-    // AUTHENTICATION (LOGIN / REGISTER / HASH / LOGOUT)
-    // =========================================================================
-    async function hashPassword(password) {
-      const str = String(password) + '_ev_pwa_salt_2026';
-      try {
-        if (window.isSecureContext && window.crypto && crypto.subtle) {
-          const enc = new TextEncoder().encode(str);
-          const buf = await crypto.subtle.digest('SHA-256', enc);
-          return 'sha256_' + Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
-        }
-      } catch (e) {
-        console.warn('Web Crypto fallback istifadə edilir');
-      }
-      // Deterministic fallback hash if crypto.subtle is unavailable (e.g. non-HTTPS)
-      let h = 5381;
-      for (let i = 0; i < str.length; i++) {
-        h = ((h << 5) + h) + str.charCodeAt(i);
-      }
-      return 'fb_' + (h >>> 0).toString(16);
-    }
+    const SUPABASE_URL = 'https://qqukjfyotvcwvwxfteyd.supabase.co';
+    const SUPABASE_ANON_KEY = 'sb_publishable_-bv2jVBbNKdi1bZBtfg2fw_hvrXj_N9';
+    const supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
-    async function getAuthUsers() {
-      const defaultHash = await hashPassword('123456');
-      try {
-        const raw = localStorage.getItem(AUTH_USERS_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed) && parsed.length > 0) {
-            return parsed;
-          }
-        }
-      } catch (e) {}
-      const defaults = [{ username: 'admin', passwordHash: defaultHash }];
-      localStorage.setItem(AUTH_USERS_KEY, JSON.stringify(defaults));
-      return defaults;
-    }
-
-    function saveAuthUsers(users) {
-      localStorage.setItem(AUTH_USERS_KEY, JSON.stringify(users));
+    function usernameToEmail(username) {
+      return String(username || '').trim().toLowerCase().replace(/[^a-z0-9._-]/g, '') + '@evmanager.app';
     }
 
     function getCurrentUsername() {
       return localStorage.getItem(AUTH_SESSION_KEY) || sessionStorage.getItem(AUTH_SESSION_KEY) || 'admin';
     }
 
-    function isLoggedIn() {
-      return Boolean(localStorage.getItem(AUTH_SESSION_KEY) || sessionStorage.getItem(AUTH_SESSION_KEY));
-    }
-
     function setSession(username, remember) {
       localStorage.removeItem(AUTH_SESSION_KEY);
       sessionStorage.removeItem(AUTH_SESSION_KEY);
-      if (remember) {
-        localStorage.setItem(AUTH_SESSION_KEY, username);
-      } else {
-        sessionStorage.setItem(AUTH_SESSION_KEY, username);
-      }
+      if (remember) localStorage.setItem(AUTH_SESSION_KEY, username);
+      else sessionStorage.setItem(AUTH_SESSION_KEY, username);
       const el = document.getElementById('sidebar-username');
       if (el) el.textContent = username;
+    }
+
+    async function activateCloudSession(user, remember = true) {
+      cloudUser = user;
+      const username = user.user_metadata?.username || (user.email || '').split('@')[0] || 'admin';
+      setSession(username, remember);
+      await loadCloudData();
+      hideAuthScreen();
+      render();
     }
 
     function showAuthScreen() {
@@ -2372,7 +2280,10 @@
       document.getElementById(elId).classList.remove('hidden');
     }
 
-    function logout() {
+    async function logout() {
+      await supabaseClient.auth.signOut();
+      cloudUser = null;
+      cloudReady = false;
       localStorage.removeItem(AUTH_SESSION_KEY);
       sessionStorage.removeItem(AUTH_SESSION_KEY);
       showAuthScreen();
@@ -2387,38 +2298,31 @@
       const newPass = document.getElementById('cc-new-pass').value;
       const newPassConfirm = document.getElementById('cc-new-pass-confirm').value;
 
-      const users = await getAuthUsers();
-      const userObj = users.find(u => u.username.toLowerCase() === currentUsername.toLowerCase());
-      if (!userObj) {
-        showToast('İstifadəçi tapılmadı!', 'error');
+      if (newUsername.toLowerCase() !== currentUsername.toLowerCase()) {
+        showToast('Supabase giriş adı hazırda dəyişdirilmir.', 'error');
         return;
       }
-
-      const currentHash = await hashPassword(currentPass);
-      if (currentHash !== userObj.passwordHash) {
+      if (!newPass && !newPassConfirm) {
+        showToast('Yeni parol daxil edin.', 'error');
+        return;
+      }
+      if (newPass.length < 6 || newPass !== newPassConfirm) {
+        showToast('Yeni parol ən azı 6 simvol olmalı və təsdiqlə uyğun gəlməlidir.', 'error');
+        return;
+      }
+      const { error: verifyError } = await supabaseClient.auth.signInWithPassword({
+        email: usernameToEmail(currentUsername), password: currentPass
+      });
+      if (verifyError) {
         showToast('Hazırkı parol yanlışdır!', 'error');
         return;
       }
-
-      if (newPass || newPassConfirm) {
-        if (newPass !== newPassConfirm) {
-          showToast('Yeni parollar uyğun gəlmir!', 'error');
-          return;
-        }
-        userObj.passwordHash = await hashPassword(newPass);
-      }
-
-      const duplicate = users.find(u => u !== userObj && u.username.toLowerCase() === newUsername.toLowerCase());
-      if (duplicate) {
-        showToast('Bu istifadəçi adı artıq mövcuddur!', 'error');
+      const { error } = await supabaseClient.auth.updateUser({ password: newPass });
+      if (error) {
+        showToast('Parol dəyişdirilmədi: ' + error.message, 'error');
         return;
       }
-
-      userObj.username = newUsername;
-      saveAuthUsers(users);
-      const remembered = Boolean(localStorage.getItem(AUTH_SESSION_KEY));
-      setSession(newUsername, remembered);
-      showToast('İstifadəçi adı və parol yeniləndi!');
+      showToast('Supabase parolu uğurla yeniləndi!');
       render();
     }
 
@@ -2426,81 +2330,80 @@
     // INIT
     // =========================================================================
     window.addEventListener('DOMContentLoaded', async () => {
-      // Ensure default admin account exists
-      await getAuthUsers();
-
-      // Bind Login Form
       document.getElementById('login-form').addEventListener('submit', async e => {
         e.preventDefault();
         const username = document.getElementById('login-username').value.trim();
         const password = document.getElementById('login-password').value;
         const remember = document.getElementById('login-remember').checked;
-
-        let users = await getAuthUsers();
-        let found = users.find(u => u.username.toLowerCase() === username.toLowerCase());
-        const hash = await hashPassword(password);
-
-        // Əgər admin hesabı üçün köhnə/uyğunsuz hash qalıbsa və 123456 daxil edilibsə, bərpa et
-        if (!found && username.toLowerCase() === 'admin' && password === '123456') {
-          found = { username: 'admin', passwordHash: hash };
-          users = [found, ...users];
-          saveAuthUsers(users);
-        }
-
-        const legacyMatch = found && password === '123456' && found.username.toLowerCase() === 'admin' && !found.passwordHash;
-
-        if (!found || (found.passwordHash !== hash && !legacyMatch)) {
-          showAuthError('auth-error', 'auth-error-text', 'İstifadəçi adı və ya parol yanlışdır! (Test: admin / 123456)');
+        const { data, error } = await supabaseClient.auth.signInWithPassword({
+          email: usernameToEmail(username), password
+        });
+        if (error || !data.user) {
+          showAuthError('auth-error', 'auth-error-text', 'Giriş alınmadı. İstifadəçi adı və parolu yoxlayın. ' + (error?.message || ''));
           return;
         }
-
-        if (legacyMatch) {
-          found.passwordHash = hash;
-          saveAuthUsers(users);
+        try {
+          await activateCloudSession(data.user, remember);
+          showToast('Supabase hesabına uğurla daxil oldunuz!');
+        } catch (err) {
+          showAuthError('auth-error', 'auth-error-text', 'Bulud məlumatı yüklənmədi: ' + err.message);
         }
-
-        document.getElementById('auth-error').classList.add('hidden');
-        setSession(found.username, remember);
-        hideAuthScreen();
-        showToast(`Xoş gəldiniz, ${found.username}!`);
       });
 
-      // Bind Register Form
       document.getElementById('register-form').addEventListener('submit', async e => {
         e.preventDefault();
         const username = document.getElementById('reg-username').value.trim();
         const password = document.getElementById('reg-password').value;
         const confirm = document.getElementById('reg-password-confirm').value;
-
+        if (!/^[a-zA-Z0-9._-]{3,30}$/.test(username)) {
+          showAuthError('reg-error', 'reg-error-text', 'İstifadəçi adı 3-30 simvol olmalı; ingilis hərfləri, rəqəm, nöqtə, _ və - istifadə edin.');
+          return;
+        }
+        if (password.length < 6) {
+          showAuthError('reg-error', 'reg-error-text', 'Parol ən azı 6 simvol olmalıdır.');
+          return;
+        }
         if (password !== confirm) {
           showAuthError('reg-error', 'reg-error-text', 'Parollar bir-biri ilə uyğun gəlmir!');
           return;
         }
-
-        const users = await getAuthUsers();
-        if (users.some(u => u.username.toLowerCase() === username.toLowerCase())) {
-          showAuthError('reg-error', 'reg-error-text', 'Bu istifadəçi adı artıq mövcuddur!');
+        const { data, error } = await supabaseClient.auth.signUp({
+          email: usernameToEmail(username), password, options: { data: { username } }
+        });
+        if (error) {
+          showAuthError('reg-error', 'reg-error-text', 'Qeydiyyat xətası: ' + error.message);
           return;
         }
-
-        const passwordHash = await hashPassword(password);
-        users.push({ username, passwordHash });
-        saveAuthUsers(users);
-        document.getElementById('reg-error').classList.add('hidden');
-        setSession(username, true);
-        hideAuthScreen();
-        showToast(`Qeydiyyat tamamlandı! Xoş gəldiniz, ${username}!`);
+        if (!data.session || !data.user) {
+          showAuthError('reg-error', 'reg-error-text', 'Hesab yaradıldı. Supabase-də Email confirmation söndürün (Authentication → Providers → Email) və ya e-poçt təsdiqini tamamlayın.');
+          return;
+        }
+        try {
+          await activateCloudSession(data.user, true);
+          showToast('Qeydiyyat tamamlandı və bulud yaddaşı aktivdir!');
+        } catch (err) {
+          showAuthError('reg-error', 'reg-error-text', 'Sinxronizasiya xətası: ' + err.message);
+        }
       });
 
       initMonthYearPickers();
       updateNetworkStatus();
       navigate('dashboard');
 
-      if (isLoggedIn()) {
-        hideAuthScreen();
-      } else {
-        showAuthScreen();
-      }
+      const { data: sessionData, error: sessionError } = await supabaseClient.auth.getSession();
+      if (sessionError) console.error(sessionError);
+      if (sessionData?.session?.user) {
+        try { await activateCloudSession(sessionData.session.user, true); }
+        catch (err) {
+          console.error(err);
+          showAuthScreen();
+          showToast('Supabase məlumatı yüklənmədi: ' + err.message, 'error');
+        }
+      } else showAuthScreen();
+
+      supabaseClient.auth.onAuthStateChange((_event, session) => {
+        if (!session) { cloudUser = null; cloudReady = false; }
+      });
     });
   </script>
 </body>
