@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="theme-color" content="#1e1b4b" />
+  <meta name="theme-color" content="#0b1220" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Ev İdarəetmə" />
@@ -30,13 +30,13 @@
           fontFamily: { sans: ['Inter', 'system-ui', 'sans-serif'] },
           colors: {
             brand: {
-              50: '#eef2ff',
-              100: '#e0e7ff',
-              500: '#6366f1',
-              600: '#4f46e5',
-              700: '#4338ca',
-              900: '#1e1b4b',
-              950: '#0f172a'
+              50: '#fff8e7',
+              100: '#ffedbd',
+              500: '#eabf55',
+              600: '#d6a63b',
+              700: '#b88725',
+              900: '#111c2e',
+              950: '#080f1c'
             }
           }
         }
@@ -77,6 +77,121 @@
     #toast-container { margin-top: env(safe-area-inset-top, 0px); }
     @media (max-width: 767px) {
       #main-content { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px)); }
+    }
+
+    /* PREMIUM DARK THEME — visual-only overrides; application logic is unchanged */
+    :root {
+      color-scheme: dark;
+      --premium-bg: #0b1220;
+      --premium-panel: #111c2e;
+      --premium-panel-2: #172438;
+      --premium-border: rgba(148, 163, 184, .16);
+      --premium-text: #edf2f8;
+      --premium-muted: #9aa9bd;
+      --premium-gold: #eabf55;
+    }
+    body {
+      background: radial-gradient(ellipse at 12% 0%, rgba(35, 57, 83, .38), transparent 38%), var(--premium-bg) !important;
+      color: var(--premium-text) !important;
+    }
+    #auth-screen {
+      background: radial-gradient(ellipse at 18% 10%, #243b55 0%, transparent 42%), linear-gradient(135deg, #080f1c, #111c2e 58%, #172438) !important;
+    }
+    #auth-screen > div {
+      background: #111c2e !important;
+      border: 1px solid rgba(234,191,85,.22) !important;
+      box-shadow: 0 28px 90px rgba(0,0,0,.48) !important;
+    }
+    #auth-screen > div > div:first-child {
+      background: linear-gradient(135deg, #172438, #0b1220) !important;
+      border-bottom: 1px solid var(--premium-border);
+    }
+    #auth-screen .bg-slate-50 { background: #0e1929 !important; }
+    #auth-screen .bg-white { background: #172438 !important; }
+    #auth-screen .text-slate-500, #auth-screen .text-slate-600 { color: #a9b7c9 !important; }
+    #auth-screen label { color: #c5d0de !important; }
+    #auth-screen input, input:not([type="checkbox"]):not([type="radio"]), select, textarea {
+      background-color: #0d1726 !important;
+      color: #edf2f8 !important;
+      border-color: rgba(148,163,184,.25) !important;
+    }
+    input::placeholder, textarea::placeholder { color: #718198 !important; opacity: 1; }
+    #sidebar {
+      background: linear-gradient(180deg, #111c2e 0%, #0a1321 100%) !important;
+      border-right: 1px solid rgba(234,191,85,.16) !important;
+      box-shadow: 12px 0 40px rgba(0,0,0,.16) !important;
+    }
+    #sidebar .border-white\/10 { border-color: rgba(255,255,255,.09) !important; }
+    #sidebar nav a, #sidebar nav button { transition: background .2s ease, color .2s ease, transform .2s ease; }
+    #sidebar nav a:hover, #sidebar nav button:hover { background: rgba(234,191,85,.10) !important; }
+    #top-header {
+      background: rgba(13, 23, 38, .88) !important;
+      border-color: var(--premium-border) !important;
+      box-shadow: 0 8px 28px rgba(0,0,0,.12);
+    }
+    #main-content { color: var(--premium-text) !important; }
+    #app-view { color: var(--premium-text) !important; }
+    /* Common surfaces used by dashboard cards, lists, dialogs and settings */
+    #app-view .bg-white, #modal-dialog.bg-white,
+    #app-view [class~="bg-white/95"], #app-view [class~="bg-white/90"] {
+      background-color: var(--premium-panel) !important;
+      color: var(--premium-text) !important;
+      border-color: var(--premium-border) !important;
+      box-shadow: 0 10px 28px rgba(0,0,0,.14) !important;
+    }
+    #app-view .bg-slate-50, #modal-dialog .bg-slate-50,
+    #app-view .bg-slate-100, #modal-dialog .bg-slate-100 {
+      background-color: var(--premium-panel-2) !important;
+      border-color: var(--premium-border) !important;
+    }
+    #app-view .border-slate-100, #app-view .border-slate-200,
+    #app-view .border-slate-200\/80, #modal-dialog .border-slate-200,
+    #modal-dialog .border-slate-100 { border-color: var(--premium-border) !important; }
+    #app-view .text-slate-900, #app-view .text-slate-800,
+    #app-view .text-slate-700, #modal-dialog .text-slate-900,
+    #modal-dialog .text-slate-800, #modal-dialog .text-slate-700 { color: #edf2f8 !important; }
+    #app-view .text-slate-600, #app-view .text-slate-500,
+    #app-view .text-slate-400, #modal-dialog .text-slate-600,
+    #modal-dialog .text-slate-500, #modal-dialog .text-slate-400 { color: var(--premium-muted) !important; }
+    #app-view table thead, #app-view thead { background: #172438 !important; color: #aebdd0 !important; }
+    #app-view table td, #app-view table th { border-color: var(--premium-border) !important; }
+    #app-view tbody tr:hover { background: rgba(234,191,85,.045) !important; }
+    #app-view input, #app-view select, #app-view textarea,
+    #modal-dialog input, #modal-dialog select, #modal-dialog textarea {
+      background-color: #0d1726 !important;
+      color: #edf2f8 !important;
+      border-color: rgba(148,163,184,.24) !important;
+    }
+    #app-view input:focus, #app-view select:focus, #app-view textarea:focus,
+    #modal-dialog input:focus, #modal-dialog select:focus, #modal-dialog textarea:focus {
+      outline: none !important;
+      border-color: rgba(234,191,85,.7) !important;
+      box-shadow: 0 0 0 3px rgba(234,191,85,.12) !important;
+    }
+    #app-view button.bg-brand-600, #app-view .bg-brand-600,
+    #modal-dialog button.bg-brand-600 { color: #17130a !important; font-weight: 700; }
+    #app-view .bg-brand-50 { background: rgba(234,191,85,.10) !important; }
+    #app-view .text-brand-700, #app-view .text-brand-600 { color: #f0c96c !important; }
+    #mobile-nav {
+      background: rgba(17,28,46,.94) !important;
+      border-color: rgba(234,191,85,.16) !important;
+      box-shadow: 0 14px 38px rgba(0,0,0,.42) !important;
+    }
+    #mobile-nav .mobile-nav-btn { color: #9aa9bd !important; }
+    #mobile-nav .mobile-nav-btn.text-brand-700,
+    #mobile-nav .mobile-nav-btn.text-brand-600 { color: #f0c96c !important; }
+    #modal-root { background: rgba(2,8,18,.72) !important; }
+    #modal-dialog { background: var(--premium-panel) !important; border: 1px solid var(--premium-border); }
+    #modal-dialog > div:first-child { background: #172438 !important; border-color: var(--premium-border) !important; }
+    #toast-container { color: #edf2f8; }
+    ::-webkit-scrollbar-thumb { background: #34445a; }
+    ::-webkit-scrollbar-thumb:hover { background: #52647d; }
+    @media (hover:hover) {
+      #app-view .bg-white:hover { border-color: rgba(234,191,85,.24) !important; }
+    }
+    @media (max-width: 767px) {
+      #top-header { background: rgba(13,23,38,.96) !important; }
+      #app-view { padding-left: 1rem; padding-right: 1rem; }
     }
 
     /* Print CSS for clean PDF / Print reports */
