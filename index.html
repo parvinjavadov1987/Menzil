@@ -883,6 +883,106 @@
       return pending > 0 ? pending / 100 : 0;
     }
 
+    // ---------- Yazılan borc ----------
+    // db.utilityBills[xidmət_ay] = həmin gün görünən ümumi borc. Həmin tarixdən sonrakı ödənişlər ondan silinir.
+    // Qalıq qalırsa, yeni borc yazılana qədər növbəti aylarda da görünür.
+    function getDebtState(utilityId, year, monthIndex) {
+      const key = monthKey(year, monthIndex);
+      const bill = Object.values(db.utilityBills || {})
+        .filter(b => b.utilityId === utilityId && b.month <= key)
+        .sort((a, b) => b.month.localeCompare(a.month))[0];
+      if (!bill) return null;
+      const after = db.utilityPayments.filter(p => p.utilityId === utilityId && p.date >= bill.date && p.date.slice(0, 7) <= key);
+      const sum = list => list.reduce((s, p) => s + toCents(p.amount), 0);
+      const total = toCents(bill.amount);
+      const carried = bill.month < key;
+      // əvvəlki aylarda tam bağlanıbsa, bu ayda göstərmirik
+      if (carried && sum(after.filter(p => p.date.slice(0, 7) < key)) >= total) return null;
+      const paid = sum(after);
+      return { bill, carried, total: total / 100, paid: paid / 100,
+        remaining: Math.max(0, total - paid) / 100, extra: Math.max(0, paid - total) / 100 };
+    }
+
+    function renderDebtBox(u, debt) {
+      if (!debt) return `
+        <button onclick="openDebtModal('${u.id}')" class="w-full py-2 rounded-xl border border-dashed border-slate-300 text-slate-600 text-xs font-bold hover:bg-slate-50">
+          <i class="fa-solid fa-file-invoice mr-1"></i>Borc yaz
+        </button>`;
+      const done = debt.remaining === 0;
+      const pay = isKomendant(u) && getHouse(u.houseId)?.type === 'rental'
+        ? `openKomendantModal('${u.id}', 'me')` : `openUtilityPaymentModal('${u.houseId}', '${u.id}')`;
+      return `
+        <div class="rounded-xl p-3 border ${done ? 'bg-emerald-50 border-emerald-200' : 'bg-amber-50 border-amber-200'}">
+          <div class="flex items-center justify-between gap-2">
+            <div class="text-xs min-w-0">
+              <p class="text-slate-500">Borc: ${formatMoneyShort(debt.total)} (${formatDateAZ(debt.bill.date)}) · Ödənilib: ${formatMoneyShort(debt.paid)}</p>
+              <p class="text-sm font-bold ${done ? 'text-emerald-800' : 'text-red-700'}">${done ? 'Borc bağlanıb' : `Qalıq: ${formatMoneyShort(debt.remaining)}`}${debt.extra > 0 ? ` · Artıq: ${formatMoneyShort(debt.extra)}` : ''}</p>
+              ${debt.bill.note ? `<p class="text-slate-500 truncate">${escapeHtml(debt.bill.note)}</p>` : ''}
+            </div>
+            <div class="flex items-center gap-1 shrink-0">
+              <button onclick="openDebtModal('${u.id}')" class="p-2 text-slate-500 hover:text-indigo-600" title="${debt.carried ? 'Bu ayın borcunu yaz' : 'Borcu redaktə et'}"><i class="fa-solid ${debt.carried ? 'fa-file-circle-plus' : 'fa-pen'} text-xs"></i></button>
+              ${done ? '' : `<button onclick="${pay}" class="px-3 py-2 rounded-xl bg-brand-600 text-white text-xs font-bold">Ödə</button>`}
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function openDebtModal(utilityId) {
+      const u = db.utilities.find(x => x.id === utilityId);
+      if (!u) return;
+      const y = uiState.selectedYear, m = uiState.selectedMonth;
+      const selected = monthKey(y, m);
+      const key = `${utilityId}_${selected}`;
+      const bill = db.utilityBills?.[key];
+      const prev = getDebtState(utilityId, y, m);
+      const date = bill ? bill.date : (getTodayISO().startsWith(selected) ? getTodayISO() : `${selected}-01`);
+      const input = 'w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500';
+      openModal(`${u.name} — borc (${MONTHS_AZ[m]} ${y})`, `
+        <form id="debt-form" class="space-y-4">
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Görünən borc (AZN) *</label>
+              <input type="number" step="0.01" min="0.01" inputmode="decimal" id="db-amount" required value="${bill ? bill.amount : ''}" placeholder="38.50" class="${input}" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 mb-1">Tarix *</label>
+              <input type="date" id="db-date" required value="${date}" min="${selected}-01" max="${selected}-${String(new Date(y, m + 1, 0).getDate()).padStart(2, '0')}" class="${input}" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 mb-1">Qeyd (istəyə bağlı)</label>
+            <input type="text" id="db-note" value="${bill ? escapeHtml(bill.note || '') : ''}" class="${input}" />
+          </div>
+          <p class="text-xs text-slate-500">Ümumi görünən borcu yazın (köhnə qalıq da daxil). Bu tarixdən sonrakı ödənişlər ondan silinəcək.</p>
+          ${!bill && prev && prev.remaining > 0 ? `<p class="text-xs text-amber-800">Əvvəlki borcdan qalıq: ${formatMoney(prev.remaining)}. Yeni yazdığınız məbləğ onu əvəz edəcək.</p>` : ''}
+          <div class="flex justify-between gap-2">
+            ${bill ? '<button type="button" id="db-delete" class="px-3 py-2 rounded-xl bg-red-50 text-red-700 text-sm font-semibold">Borcu sil</button>' : '<span></span>'}
+            <button type="submit" class="px-5 py-2 rounded-xl bg-brand-600 text-white text-sm font-semibold">Yadda saxla</button>
+          </div>
+        </form>
+      `, 'sm:max-w-sm');
+      const del = document.getElementById('db-delete');
+      if (del) del.onclick = () => {
+        delete db.utilityBills[key];
+        saveDB();
+        closeModal();
+        showToast('Borc qeydi silindi. Ödənişlər saxlanıldı.');
+        render();
+      };
+      document.getElementById('debt-form').onsubmit = e => {
+        e.preventDefault();
+        const amount = toCents(document.getElementById('db-amount').value) / 100;
+        const day = document.getElementById('db-date').value;
+        if (!(amount > 0) || !day.startsWith(selected)) return;
+        if (!db.utilityBills) db.utilityBills = {};
+        db.utilityBills[key] = { houseId: u.houseId, utilityId, month: selected, amount, date: day, note: document.getElementById('db-note').value.trim() };
+        saveDB();
+        closeModal();
+        showToast('Borc yazıldı!');
+        render();
+      };
+    }
+
     // ---------- Ödənişin aid olduğu dövr ----------
     // 'advance': ödənişdən sonrakı günlər (internet); 'arrears': əvvəlki ayın haqqı
     function getBilling(u) {
@@ -934,10 +1034,11 @@
       if (st.tenantPaid) tenantText = `Ödəyib (${formatMoneyShort(st.tenantAmount)})`;
       else if (st.collected > 0) tenantText = `Qismən ödəyib, qalıq ${formatMoneyShort(st.pending)}`;
       const mine = st.payments.reduce((s, p) => s + toCents(p.amount), 0) / 100;
+      const owing = getDebtState(u.id, uiState.selectedYear, uiState.selectedMonth)?.remaining > 0;
       return `
         <div class="space-y-2">
           ${row('Kirayəçi mənə', st.tenantPaid, tenantText, `openKomendantModal('${u.id}', 'tenant')`, `undoKomendant('${u.id}', 'tenant')`)}
-          ${row('Mən komendanta', st.iPaid, st.iPaid ? `Ödəmişəm (${formatMoneyShort(mine)})` : 'Ödəməmişəm', `openKomendantModal('${u.id}', 'me')`, `undoKomendant('${u.id}', 'me')`)}
+          ${row('Mən komendanta', st.iPaid, st.iPaid ? `${owing ? 'Qismən ödəmişəm' : 'Ödəmişəm'} (${formatMoneyShort(mine)})` : 'Ödəməmişəm', `openKomendantModal('${u.id}', 'me')`, `undoKomendant('${u.id}', 'me')`)}
         </div>`;
     }
 
@@ -947,8 +1048,9 @@
       const y = uiState.selectedYear, m = uiState.selectedMonth;
       const st = getKomendantState(utilityId, y, m);
       const last = db.utilityPayments.filter(p => p.utilityId === utilityId).sort((a, b) => b.date.localeCompare(a.date))[0];
+      const debt = getDebtState(utilityId, y, m);
       const amount = side === 'me'
-        ? (st.prepaid ? st.prepaid.amount : (last ? last.amount : ''))
+        ? (debt && debt.remaining > 0 ? debt.remaining : st.prepaid ? st.prepaid.amount : (last ? last.amount : ''))
         : (st.pending > 0 ? st.pending : (last ? last.amount : ''));
       // Seçilmiş ay cari ay deyilsə, tarix həmin ayın 1-i olur ki, qeyd o aya düşsün
       const selected = monthKey(y, m);
@@ -990,11 +1092,23 @@
       if (!db.tenantPrepaid) db.tenantPrepaid = {};
       const entry = (sum, day) => ({ id: uid('rh'), amount: sum, date: day, note: '', receiptName: '', receiptData: '' });
       if (side === 'me') {
+        // hissə-hissə ödəyəndə: kirayəçinin əvvəlki qeyddə artıq qalan pulu yeni qeydə keçir
+        const moved = [];
+        st.payments.forEach(p => {
+          let extra = toCents(getPaymentReimbursementCollected(p)) - toCents(getPaymentReimbursable(p));
+          const history = p.reimbursementHistory || [];
+          for (let i = history.length - 1; i >= 0 && extra > 0; i--) {
+            const take = Math.min(extra, toCents(history[i].amount));
+            history[i].amount = (toCents(history[i].amount) - take) / 100;
+            moved.push({ ...history[i], id: uid('rh'), amount: take / 100 });
+            extra -= take;
+          }
+        });
         db.utilityPayments.push({
           id: uid('up'), houseId: u.houseId, utilityId: u.id, amount, date, note: '',
           reimbursementRequired: true,
-          reimbursementHistory: st.prepaid ? [entry(Number(st.prepaid.amount), st.prepaid.date)] : [],
-          reimbursementCollected: !!st.prepaid && toCents(st.prepaid.amount) >= toCents(amount),
+          reimbursementHistory: st.prepaid ? [entry(Number(st.prepaid.amount), st.prepaid.date)] : moved,
+          reimbursementCollected: toCents(st.prepaid ? st.prepaid.amount : moved.reduce((s, h) => s + h.amount, 0)) >= toCents(amount),
           receiptName: '', receiptData: ''
         });
         delete db.tenantPrepaid[st.key];
@@ -1373,6 +1487,7 @@
       let totalRentalExpected = 0;
       let totalRentalReceived = 0;
       let totalPendingReimb = 0;
+      let totalDebt = 0;
 
       const houseSummaries = db.houses.map(h => {
         const utils = getHouseUtilities(h.id);
@@ -1381,14 +1496,18 @@
         let unpaidCount = 0;
         let monthSum = 0;
         const utilStatuses = {};
+        let debtSum = 0;
 
         utils.forEach(u => {
           const sum = getUtilityTotalForMonth(u.id, y, m);
           const payments = getUtilityPaymentsForMonth(u.id, y, m);
           monthSum += sum;
+          const isMeter = h.type === 'rental' && getMeter(h.id)?.utilityId === u.id;
+          const owed = u.active && !isMeter ? getDebtState(u.id, y, m) : null;
+          if (owed) debtSum += owed.remaining;
           if (!u.active) {
             utilStatuses[u.name] = 'gray';
-          } else if (payments.length > 0) {
+          } else if (owed ? owed.remaining === 0 : payments.length > 0) {
             utilStatuses[u.name] = 'green';
             paidCount++;
           } else {
@@ -1406,6 +1525,7 @@
 
         totalUtilityMonth += monthSum;
         totalUnpaidServices += unpaidCount;
+        totalDebt += debtSum;
 
         let rental = null;
         if (h.type === 'rental') {
@@ -1414,7 +1534,7 @@
           totalRentalReceived += rental.received;
         }
 
-        return { house: h, activeUtils, paidCount, unpaidCount, monthSum, utilStatuses, rental };
+        return { house: h, activeUtils, paidCount, unpaidCount, monthSum, utilStatuses, rental, debtSum };
       });
 
       const matrixColumns = ['İşıq', 'Qaz', 'Su', 'İnternet', 'Komendant'];
@@ -1455,9 +1575,10 @@
             <div class="tile tile-lilac col-span-2">
               <p class="tile-label">Gözləyən xidmətlər</p>
               <p class="tile-value">${totalUnpaidServices}</p>
+              ${totalDebt > 0 ? `<p class="text-sm font-semibold mt-1">Yazılan borcdan qalıq: ${formatMoney(totalDebt)}</p>` : ''}
               ${houseSummaries.filter(x => x.unpaidCount > 0).slice(0, 4).map(x => `
                 <button type="button" onclick="navigate('house', '${x.house.id}')" class="w-full flex items-center justify-between gap-3 py-2 text-sm text-left">
-                  <span class="truncate">${escapeHtml(x.house.name)}</span><b class="whitespace-nowrap">${x.unpaidCount} xidmət</b>
+                  <span class="truncate">${escapeHtml(x.house.name)}</span><b class="whitespace-nowrap">${x.unpaidCount} xidmət${x.debtSum > 0 ? ` · ${formatMoneyShort(x.debtSum)}` : ''}</b>
                 </button>`).join('') || '<p class="text-sm mt-2">Bu ay hamısı ödənilib.</p>'}
             </div>
             <div class="tile tile-white col-span-2">
@@ -1590,9 +1711,15 @@
                 : 0;
               const hasReimb = isRental && payments.some(p => p.reimbursementRequired);
 
+              const isMeterCard = isRental && getMeter(house.id)?.utilityId === u.id;
+              const debt = u.active && !isMeterCard ? getDebtState(u.id, y, m) : null;
+
               let badgeCls = 'bg-slate-100 text-slate-500 border-slate-200';
               let badgeLbl = 'Deaktiv / Boz';
-              if (u.active && hasReimb && pendingReimb > 0.009) {
+              if (debt && debt.remaining > 0) {
+                badgeCls = debt.paid > 0 ? 'bg-amber-100 text-amber-800 border-amber-200' : 'bg-red-100 text-red-700 border-red-200';
+                badgeLbl = debt.paid > 0 ? 'Qismən ödənilib' : 'Borc var';
+              } else if (u.active && hasReimb && pendingReimb > 0.009) {
                 badgeCls = 'bg-red-100 text-red-700 border-red-200';
                 badgeLbl = `Geri alınmayıb (${formatMoneyShort(pendingReimb)})`;
               } else if (u.active && hasReimb && payments.length > 0) {
@@ -1629,6 +1756,7 @@
                       <i class="fa-solid fa-pen text-xs"></i>
                     </button>
                   </div>
+                  ${u.active && !isMeterCard ? renderDebtBox(u, debt) : ''}
                   ${komendant ? renderKomendantPanel(u) : ''}
                   <div class="flex items-center gap-2 pt-2 border-t border-slate-100">
                     ${komendant ? '' : `<button onclick="openUtilityPaymentModal('${house.id}', '${u.id}')" class="flex-1 py-2 rounded-xl bg-brand-50 hover:bg-brand-100 text-brand-700 text-xs font-bold transition">
@@ -2382,6 +2510,9 @@
           db.tenants = db.tenants.filter(x => x.houseId !== houseId);
           db.rentalPayments = db.rentalPayments.filter(x => x.houseId !== houseId);
           if (db.electricityMeters) delete db.electricityMeters[houseId];
+          Object.keys(db.utilityBills || {}).forEach(k => {
+            if (db.utilityBills[k].houseId === houseId) delete db.utilityBills[k];
+          });
           Object.keys(db.tenantPrepaid || {}).forEach(k => {
             if (db.tenantPrepaid[k].houseId === houseId) delete db.tenantPrepaid[k];
           });
@@ -2452,7 +2583,9 @@
         openMeterTopupModal(houseId);
         return;
       }
-      openModal(p ? 'Ödənişi redaktə et' : `${escapeHtml(u?.name || '')} — Ödəniş əlavə et`, `
+      const debt = p ? null : getDebtState(utilityId, uiState.selectedYear, uiState.selectedMonth);
+      const owed = debt ? debt.remaining : 0;
+      openModal(p ? 'Ödənişi redaktə et' : `${u?.name || ''} — Ödəniş əlavə et`, `
         <form id="up-form" class="space-y-4">
           <div class="p-3 rounded-xl bg-indigo-50 text-indigo-800 text-xs">
             <i class="fa-solid fa-circle-info mr-1"></i>Ödəniş tarixinin ayında göstərilir. ${getBilling(u) === 'advance' ? 'Ödənişdən sonrakı bir ay üçündür.' : 'Əvvəlki ayın haqqıdır.'}
@@ -2460,13 +2593,22 @@
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Məbləğ (AZN) *</label>
-              <input type="number" step="0.01" min="0.01" id="upf-amount" required value="${p ? p.amount : ''}" placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
+              <input type="number" step="0.01" min="0.01" id="upf-amount" required value="${p ? p.amount : (owed > 0 ? owed : '')}" placeholder="0.00" class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
             </div>
             <div>
               <label class="block text-xs font-semibold text-slate-600 mb-1">Ödəniş tarixi *</label>
               <input type="date" id="upf-date" required value="${p ? p.date : getTodayISO()}" class="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500" />
             </div>
           </div>
+          ${owed > 0 ? `
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span class="text-slate-600">Borc qalığı: <strong>${formatMoney(owed)}</strong></span>
+              <span class="flex gap-1.5">
+                <button type="button" onclick="document.getElementById('upf-amount').value='${owed}'" class="px-3 py-1.5 rounded-lg bg-slate-100 font-bold">Tam</button>
+                <button type="button" onclick="document.getElementById('upf-amount').value='${Math.round(toCents(owed) / 2) / 100}'" class="px-3 py-1.5 rounded-lg bg-slate-100 font-bold">Yarısı</button>
+              </span>
+            </div>
+          ` : ''}
           ${isRental ? `
             <label class="flex items-start gap-2.5 p-3 rounded-xl bg-red-50/70 border border-red-200 cursor-pointer select-none">
               <input type="checkbox" id="upf-reimb" ${p && p.reimbursementRequired ? 'checked' : ''} class="w-4 h-4 mt-0.5 rounded text-red-600 focus:ring-red-500" />
